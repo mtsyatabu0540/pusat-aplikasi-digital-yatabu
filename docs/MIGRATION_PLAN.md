@@ -5,9 +5,9 @@ Dari Google Apps Script ke Cloudflare (Workers, D1, R2, Access).
 | | |
 |---|---|
 | Status | DRAFT. Menunggu persetujuan pemilik proyek. |
-| Tanggal | 12-11-2026 |
+| Tanggal | 12-11-2026 (revisi 1), 17-11-2026 (revisi terakhir) |
 | Tahap proyek | Tahap 2: Audit Google Apps Script lama |
-| Revisi | 2 (12-11-2026): memuat jawaban pemilik atas Q1 sampai Q6 |
+| Revisi | 2 (13-11-2026): jawaban Q1 sampai Q6. 3 (17-11-2026): jawaban Q7. 4 (17-11-2026): konfirmasi bahwa kunci yang benar pada baris data pertama adalah `NAMA_SISTEM` |
 | Dasar audit | 22 file yang dikirim pemilik lewat chat Claude.ai (bagian 2) |
 | Metode | Membaca kode. Tidak ada kode yang dijalankan dan tidak ada deployment, Sheets, atau Drive yang diperiksa langsung. |
 | Perubahan pada sistem lama | Tidak ada. Dokumen ini tidak mengubah atau menghapus apa pun. |
@@ -28,8 +28,8 @@ Penanda yang dipakai:
 4. Pembuatan QR, penyisipan ke PDF, uji baca QR pada PDF final, dan pembangunan PDF final dilakukan **di browser** (pdf.js, pdf-lib, qrcode-generator, jsQR). Bagian ini dapat dipindah hampir tanpa perubahan.
 5. Yang harus ditulis ulang: akses data (Sheets ke D1), berkas (Drive ke R2), identitas (Session ke token Cloudflare Access), penguncian (LockService ke SQL atomik), cache dan pembatas laju, fungsi kripto (Utilities ke Web Crypto, menjadi asinkron), dan unggah bertahap.
 6. Yang bernilai tinggi dan layak disalin aturannya: validasi input, mesin status, tanda tangan baris v2, DTO publik berdaftar putih, dan aturan "VALID hanya bila semua syarat terpenuhi".
-7. Dua temuan (bagian 8): revisi berantai dengan nomor surat yang sama ditolak (R-12), dan daftar kategori yang dikirim pemilik (22 kategori, sama persis dengan bawaan `Config.gs`) tidak cocok dengan catatan proyek dan uji lama yang mengharapkan 18 kategori (R-13, Q7).
-8. Revisi 2: pemilik sudah menjawab Q1 sampai Q6. Ada **14 surat sungguhan yang QR-nya sudah terbit**, deployment Publik berjalan sebagai pemilik dan terbuka untuk siapa saja, dan nilai konfigurasi sudah diterima. Satu ketidaksesuaian baru perlu dikonfirmasi (R-13, Q7).
+7. Temuan (bagian 8): revisi berantai dengan nomor surat yang sama ditolak (R-12); daftar kategori yang berlaku dikonfirmasi 22 dengan penulisan "MoU", jadi catatan lama 18 kategori dan `ujiFiturBaru` sudah usang (R-13); sel kunci pertama di sheet Konfigurasi berisi ID logo padahal kunci yang benar adalah `NAMA_SISTEM`, sudah dikonfirmasi pemilik (R-21).
+8. Revisi 3: pemilik sudah menjawab Q1 sampai Q7. Ada **14 surat sungguhan yang QR-nya sudah terbit**, deployment Publik berjalan sebagai pemilik dan terbuka untuk siapa saja, dan nilai konfigurasi sudah dikonfirmasi.
 9. Rekomendasi: bangun sistem baru **paralel**, jangan menyentuh sistem lama sampai paritas data terbukti, dan pilih **opsi B** (bagian 9.3) karena sudah ada 14 QR sungguhan. Datanya kecil (14 surat), jadi ekspor manual cukup (D-08).
 
 ---
@@ -253,7 +253,7 @@ Status publik: `VALID`, `DICABUT`, `TIDAK_DITEMUKAN`, `TIDAK_DAPAT_DIVERIFIKASI`
 | 1 | Surat (23 kolom) | Sheet `Surat` | **14 surat sungguhan** dengan QR terbit (jawaban Q3). Status tiap surat belum diketahui. | D1 `surat` | Semua nilai teks kecuali `versiDokumen`. Baris `UJI-*`, bila ada, tidak dipindah. |
 | 2 | Audit log (7 kolom) | Sheet `AuditLog` | 354 baris saat Tahap 7 ditutup; jumlah sekarang **[BELUM DIKETAHUI]** | D1 `audit_log` | Riwayat tidak dihapus. Cakupan impor diputuskan (D-05). |
 | 3 | Akun admin dan petugas | Sheet `AdminDiizinkan` | 1 ADMIN + 2 PETUGAS aktif (catatan proyek) | D1 `admin_diizinkan` + kebijakan Access | Email harus cocok dengan email yang dipakai untuk login Access. |
-| 4 | Konfigurasi | Sheet `Konfigurasi` | 19 kunci; nilai sudah diterima (Q5) | D1 `konfigurasi` | Pakai nilai yang berlaku setelah Q7 terjawab (R-13). Baris pertama pada daftar yang dikirim menunjukkan nilai `LOGO_FILE_ID` di posisi kunci dan diasumsikan `NAMA_SISTEM` (Q7). |
+| 4 | Konfigurasi | Sheet `Konfigurasi` | 19 baris; nilai sudah dikonfirmasi (Q5, Q7) | D1 `konfigurasi` | Pakai nilai yang berlaku: 22 kategori dengan "MoU" (R-13). Seed `NAMA_SISTEM` diisi "SISTEM VERIFIKASI DOKUMEN DIGITAL MTs YATABU" karena di sheet lama kuncinya tertulis ID logo (R-21). |
 | 5 | PDF asli | Drive `Surat_Asli` | tergantung baris 1 | R2 `asli/` | Salin biner persis, uji SHA-256 sebelum dan sesudah. |
 | 6 | PDF final | Drive `Surat_Final` | tergantung baris 1 | R2 `final/` | Wajib identik; hash harus sama dengan `sha256Final`. |
 | 7 | Logo | Drive (`LOGO_FILE_ID`) | 1 berkas, PNG/JPG | Aset statis | `LOGO_FILE_ID` sudah diterima (Q4). Berkasnya diunduh pemilik. |
@@ -320,7 +320,7 @@ Tingkat: T = tinggi, S = sedang, R = rendah.
 | R-10 | Rute admin yang tidak memvalidasi JWT Access dapat dibuka lewat alamat lain (mis. `workers.dev`). Header email saja mudah dipalsukan bila Worker terbuka. | T | Validasi JWT (kunci publik team domain dan audience) di setiap rute admin. |
 | R-11 | Login Google di Access belum berhasil (email tidak dikembalikan). Sementara memakai One-time PIN, yang bergantung pada pengiriman email. | S | Dua admin terdaftar. Google dicoba lagi nanti. |
 | R-12 | **[TEMUAN KODE]** Revisi berantai. `cekNomorBentrok_` hanya mengecualikan surat yang sedang direvisi dan yang berstatus `GAGAL`. Pada revisi kedua dengan nomor yang sama, versi 1 yang berstatus `DICABUT` masih menahan nomor, sehingga ditolak dengan `NOMOR_SUDAH_ADA`. Uji lama hanya menguji satu tingkat revisi. Indeks unik polos di D1 juga akan memblokir revisi pertama. | S | Putuskan kebijakan (D-06). Di sistem baru tegakkan aturan dengan pernyataan atomik yang mengecualikan rantai revisi. |
-| R-13 | **[KOREKSI pada revisi 2]** Revisi 1 dokumen ini menyatakan konfigurasi yang berlaku memuat 18 kategori. Itu **kesimpulan dari catatan proyek dan uji lama, bukan dari data**, dan ternyata keliru sebagai pernyataan fakta. Nilai `KATEGORI_SURAT` yang dikirim pemilik memuat 22 kategori (termasuk "Tugas", "Undangan", "Keterangan", "Certificate", dan "MoU"), sama persis dengan `DEFAULT_KONFIGURASI` di `Config.gs`. Catatan proyek menyebut perubahan menjadi 18 kategori dan hasil `ujiFiturBaru` 35/0, padahal uji itu memeriksa jumlah 18 dan penulisan "Mou". Salah satunya tidak sesuai keadaan sheet saat ini. Daftar nama penandatangan juga tertanam di kode. | S | Konfirmasi isi sel `KATEGORI_SURAT` di sheet (Q7). Simpan daftar di D1, bukan di kode baru. |
+| R-13 | **[TERSELESAIKAN pada revisi 3]** Pemilik mengonfirmasi bahwa daftar kategori yang berlaku berjumlah **22**, dengan penulisan **"MoU"**. Catatan proyek lama (18 kategori, penulisan "Mou") dan `ujiFiturBaru` (memeriksa 18 kategori dan "Mou") sudah usang. Menurut pembacaan kode, `ujiFiturBaru` akan gagal pada dua pemeriksaan bila dijalankan terhadap sheet saat ini **[TEMUAN KODE, belum dijalankan]**. Revisi 1 dokumen ini sempat menyatakan 18 kategori tanpa dasar data; itu sudah dikoreksi. Daftar nama penandatangan tertanam di kode lama. | R | Seed D1 memakai 22 kategori. Uji penerimaan sistem baru memakai 22 kategori dan "MoU". Daftar disimpan di D1, bukan di kode baru. |
 | R-14 | Tanda tangan baris tidak mencakup `kategori`, `nomorSuratKey`, `verificationUrl` (disengaja). Perubahan manual pada kolom itu tidak terdeteksi. | R | Catatan. Putuskan apakah versi tanda tangan berikutnya memasukkan `kategori`. |
 | R-15 | Pustaka CDN: pdf-lib dan qrcode-generator tanpa SRI; cadangan unpkg dan jsdelivr memakai versi berbeda. | S | Hosting sendiri, versi dipaku, CSP ketat. |
 | R-16 | Domain QR baru harus permanen. QR yang sudah tercetak mengikat alamat; subdomain `workers.dev` bergantung pada nama akun dan Worker. | T | Putuskan domain sebelum QR pertama diterbitkan (D-03). Domain sendiri berbayar: tanya dulu sesuai aturan layanan gratis. |
@@ -328,6 +328,7 @@ Tingkat: T = tinggi, S = sedang, R = rendah.
 | R-18 | Alat uji lama bergantung pada Apps Script. Tanpa penggantian, paritas perilaku tidak dapat dibuktikan. | S | Petakan menjadi uji penerimaan (bagian 10.5). |
 | R-19 | Teks usang di UI: `JavaScriptQr.html` setelah penerbitan masih menyebut "halaman verifikasi sementara ... dibuat di Tahap 6". Komentar di `Code.gs` juga menyebut halaman sementara. | R | Perbarui saat porting. |
 | R-20 | Prototipe tanda tangan digital internal (opsi P2) dan penyematan Google Sites (Tahap 8 lama) belum diintegrasikan. | R | Tetap sebagai catatan di bagian 10.6. |
+| R-21 | **[TEMUAN DATA, dikonfirmasi pemilik pada revisi 4]** Pada sheet `Konfigurasi`, sel kunci pada baris data pertama berisi ID logo, sedangkan kunci yang benar adalah `NAMA_SISTEM` (nilainya "SISTEM VERIFIKASI DOKUMEN DIGITAL MTs YATABU"). Selama sel itu belum diganti, kunci `NAMA_SISTEM` tidak ditemukan. Menurut pembacaan kode, `konfigurasiKlien_` dan `halamanVerifikasi_` memakai teks cadangan dari `APP.NAMA_SISTEM`, jadi tampilan tidak terganggu. Namun `periksaSetup` dan `auditProyekTahap7` seharusnya melaporkan "Kunci Konfigurasi hilang: NAMA_SISTEM", dan `setupAwal` yang dijalankan ulang akan menambah baris baru. Apakah sel di sheet sudah diganti, belum saya ketahui. | R | Seed D1 memakai `NAMA_SISTEM`. Mengganti sel di sheet lama hanya mengubah data (bukan kode atau QR) dan menjadi tindakan pemilik; setelahnya `periksaSetup` seharusnya tidak lagi melaporkan kunci hilang. |
 
 ---
 
@@ -400,7 +401,7 @@ Sampai cutover, kode dan alamat lama tidak diubah, jadi rollback berarti tetap m
 - F-01 Login hanya untuk akun terdaftar dan aktif; peran ADMIN dan PETUGAS; akun ganda, nonaktif, dan peran tidak valid ditolak.
 - F-02 Ringkasan: jumlah per status, jumlah bulan ini, jumlah per kategori, banner bila URL verifikasi belum siap.
 - F-03 Wizard 5 langkah: data surat, PDF dan pratinjau, tinjau, QR dan terbit, selesai.
-- F-04 Validasi: nomor surat unik (tanpa membedakan huruf besar/kecil dan spasi); tanggal `dd-MM-yyyy`; perihal 3 sampai 300 karakter; kategori dari daftar di sheet Konfigurasi (jumlah pilihan menunggu Q7); Penandatangan 1 dan Jabatan 1 wajib; Penandatangan 2 dan Jabatan 2 opsional tetapi berpasangan dan tidak boleh sama dengan yang pertama.
+- F-04 Validasi: nomor surat unik (tanpa membedakan huruf besar/kecil dan spasi); tanggal `dd-MM-yyyy`; perihal 3 sampai 300 karakter; kategori dari daftar di sheet Konfigurasi (22 pilihan, penulisan "MoU"); Penandatangan 1 dan Jabatan 1 wajib; Penandatangan 2 dan Jabatan 2 opsional tetapi berpasangan dan tidak boleh sama dengan yang pertama.
 - F-05 Batas ukuran PDF (`MAKS_UKURAN_MB`, final 1,5 kali), pemeriksaan tanda `%PDF-`, penolakan PDF terenkripsi.
 - F-06 Pratinjau PDF, rotasi dan crop box dihormati.
 - F-07 QR: koreksi galat otomatis (Q atau H), logo dengan penurunan persen otomatis, uji baca QR sebelum dipakai, preset posisi, geser dengan seret atau tombol, ukuran 20 sampai 50 mm, label di bawah QR, mode "pada halaman" dan "halaman tambahan di akhir".
@@ -441,7 +442,7 @@ Sampai cutover, kode dan alamat lama tidak diubah, jadi rollback berarti tetap m
 
 ### 10.5 Matriks uji penerimaan
 
-Setiap pemeriksaan pada empat fungsi uji lama dan `auditProyekTahap7` dijadikan satu kasus uji baru. Menurut catatan hasil uji pemilik, jumlahnya sekitar 179 pemeriksaan uji (71 + 29 + 44 + 35) ditambah 38 pemeriksaan audit. Kelompoknya: primitif (SHA-256 "abc", 150 ID unik, sanitasi, tanggal), otorisasi (10 skenario), alur data (draft, nomor ganda, finalisasi, cabut, revisi, perubahan manual terdeteksi), verifikasi publik (ID salah, draft, hash berbeda, berkas di tong sampah, baris diubah, dicabut, daftar putih, kebocoran data), unggah (validasi ukuran, jenis, kepemilikan, isi bukan PDF), dan daftar pilihan. Catatan: `ujiFiturBaru` memeriksa 18 kategori dan penulisan "Mou"; hasilnya harus dicocokkan dengan Q7 sebelum dijadikan acuan.
+Setiap pemeriksaan pada empat fungsi uji lama dan `auditProyekTahap7` dijadikan satu kasus uji baru. Menurut catatan hasil uji pemilik, jumlahnya sekitar 179 pemeriksaan uji (71 + 29 + 44 + 35) ditambah 38 pemeriksaan audit. Kelompoknya: primitif (SHA-256 "abc", 150 ID unik, sanitasi, tanggal), otorisasi (10 skenario), alur data (draft, nomor ganda, finalisasi, cabut, revisi, perubahan manual terdeteksi), verifikasi publik (ID salah, draft, hash berbeda, berkas di tong sampah, baris diubah, dicabut, daftar putih, kebocoran data), unggah (validasi ukuran, jenis, kepemilikan, isi bukan PDF), dan daftar pilihan. Catatan: `ujiFiturBaru` memeriksa 18 kategori dan penulisan "Mou", yang sudah usang terhadap konfigurasi yang berlaku (22 kategori, "MoU"); kasus ujinya diperbarui saat dipindah.
 
 ### 10.6 Di luar cakupan migrasi (backlog)
 
@@ -491,9 +492,9 @@ Setiap pemeriksaan pada empat fungsi uji lama dan `auditProyekTahap7` dijadikan 
 | Q2 | Pengaturan deployment: **terjawab** (Publik: sebagai pemilik, akses siapa saja; Admin: sebagai pengguna yang mengakses, akun Google). |
 | Q3 | Jumlah surat sungguhan: **terjawab, 14**. Belum diketahui: berapa yang tercetak atau terkirim dan status tiap surat. |
 | Q4 | `LOGO_FILE_ID`: **terjawab**. |
-| Q5 | Isi Konfigurasi: **terjawab**, dengan dua hal yang perlu dikonfirmasi (Q7). |
+| Q5 | Isi Konfigurasi: **terjawab** (lihat Q7). |
 | Q6 | Tidak ada file lain di proyek: **terjawab**, inventaris 22 file lengkap. |
-| Q7 | **Baru.** Buka sheet `Konfigurasi` dan konfirmasi: (a) kunci di baris pertama sebenarnya `NAMA_SISTEM` (daftar yang dikirim menunjukkan nilai `LOGO_FILE_ID` di posisi kunci); (b) sel `KATEGORI_SURAT` memuat 22 atau 18 kategori. |
+| Q7 | **Terjawab (revisi 3 dan 4).** (a) Kunci yang benar pada baris data pertama adalah `NAMA_SISTEM`; saat tangkapan layar diambil, sel itu berisi ID logo (R-21). (b) Kategori berjumlah 22 dan "MoU" yang benar (R-13). |
 | Q8 | **Opsional.** Hasil `auditProyekTahap7` dan `diagnosisBerkasTahap7` (fungsi lama yang hanya membaca) agar status tiap dari 14 surat dan keadaan berkasnya diketahui. |
 
 **Keputusan**
@@ -515,7 +516,7 @@ Setiap pemeriksaan pada empat fungsi uji lama dan `auditProyekTahap7` dijadikan 
 ## 13. Persetujuan
 
 - [ ] Saya telah membaca dokumen ini.
-- [ ] Q1 sampai Q6 sudah dijawab; Q7 sudah saya konfirmasi (Q8 opsional).
+- [ ] Q1 sampai Q7 sudah dijawab (Q8 opsional).
 - [ ] Keputusan D-01 sampai D-09 sudah saya putuskan atau saya serahkan pada rekomendasi.
 - [ ] Saya menyetujui kelanjutan ke Tahap 1 (Fondasi GitHub dan Cloudflare).
 
