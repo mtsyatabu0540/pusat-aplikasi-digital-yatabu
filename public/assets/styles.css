@@ -1,0 +1,41 @@
+:root {
+  --hijau: #0b5d3b;
+  --teks: #1d2a23;
+  --abu: #5a6b62;
+  --garis: #d6e0da;
+  --latar: #f4f7f5;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--teks);
+  background: var(--latar);
+}
+.kepala { background: var(--hijau); color: #fff; padding: 14px 16px; }
+.kepala strong { display: block; font-size: 17px; }
+.kepala span { font-size: 13px; opacity: .92; }
+main { max-width: 720px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 22px; margin: 8px 0 12px; }
+.kartu {
+  background: #fff;
+  border: 1px solid var(--garis);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.tombol {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: var(--hijau);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.tombol.sekunder { background: #fff; color: var(--hijau); border: 2px solid var(--hijau); }
+.kecil { font-size: 13px; color: var(--abu); }
+:focus-visible { outline: 3px solid #7bb89a; outline-offset: 2px; }

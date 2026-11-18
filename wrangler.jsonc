@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Nama Worker. Di dashboard Cloudflare, nama Worker harus SAMA dengan nilai ini.
+  // Nama ini ikut membentuk alamat workers.dev. Jangan diganti setelah ada QR baru yang dicetak.
+  "name": "pusat-aplikasi-digital-yatabu",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-17",
+
+  // Berkas statis (HTML, CSS) disajikan dari folder public/.
+  // Hanya /api/* yang dijalankan oleh kode Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Database metadata. Buat dulu di dashboard, lalu ganti database_id dengan ID aslinya.
+  // ID ini bukan rahasia, tetapi deploy gagal selama masih berisi teks pengganti.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "yatabu-db",
+      "database_id": "GANTI_DENGAN_ID_DATABASE_D1",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Penyimpanan PDF. Bucket TIDAK boleh dibuka publik. Akses hanya lewat Worker.
+  "r2_buckets": [
+    {
+      "binding": "DOKUMEN",
+      "bucket_name": "yatabu-dokumen"
+    }
+  ],
+
+  // Variabel publik (bukan rahasia). Rahasia diatur lewat dashboard atau .dev.vars, jangan di sini.
+  "vars": {
+    // Dipakai Tahap 6 untuk memvalidasi token Cloudflare Access.
+    "TEAM_DOMAIN": "mts-ytb-digital.cloudflareaccess.com"
+  },
+
+  "observability": {
+    "enabled": true
+  }
+}

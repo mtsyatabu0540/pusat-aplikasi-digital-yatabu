@@ -1,0 +1,20 @@
+{
+  "name": "pusat-aplikasi-digital-yatabu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pusat Aplikasi Digital MTs Yatabu: Cloudflare Workers, D1, dan R2.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "periksa": "node scripts/periksa-proyek.mjs",
+    "d1:migrasi:lokal": "wrangler d1 migrations apply yatabu-db --local",
+    "d1:migrasi:produksi": "wrangler d1 migrations apply yatabu-db --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
