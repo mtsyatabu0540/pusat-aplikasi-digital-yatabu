@@ -6,7 +6,15 @@ Jalur utama: GitHub (diedit lewat browser) dan Workers Builds di dashboard Cloud
 
 - Akun Cloudflare dengan R2 aktif.
 - Repo `pusat-aplikasi-digital-yatabu` berisi seluruh isi proyek ini di branch `main`.
-- Jangan mencetak QR baru sebelum alamat publik diputuskan (lihat `docs/ARSITEKTUR.md`, bagian keputusan terbuka). Nama Worker ikut membentuk alamat `workers.dev`.
+- Alamat produksi sudah ditetapkan: `https://digital.mtsyatabu.workers.dev` (nama Worker `digital`, subdomain akun `mtsyatabu`). Jangan mencetak QR baru sebelum langkah 0 selesai dan alamat itu terbukti terbuka. Setelah QR dicetak, nama Worker dan subdomain akun tidak boleh diganti.
+
+## 0. Atur subdomain akun workers.dev
+
+1. Dashboard Cloudflare, **Workers & Pages**.
+2. Di samping **Your subdomain**, klik **Change**, isi `mtsyatabu`, lalu simpan. Jika nama itu sudah dipakai akun lain, Cloudflare akan menolaknya. Kabari agar kita memilih ulang sebelum ada yang dicetak.
+3. Mengganti subdomain mengubah alamat semua Worker di akun ini. Pastikan tidak ada Worker lain yang bergantung pada alamat lama.
+
+Alamat Worker berbentuk `<nama-worker>.<subdomain-akun>.workers.dev`, jadi alamatnya `https://digital.mtsyatabu.workers.dev`. Alamat `mtsyatabu.workers.dev` tanpa nama Worker tidak dipakai oleh Worker.
 
 ## 1. Buat database D1
 
@@ -28,13 +36,13 @@ Di GitHub, buka `wrangler.jsonc`, klik ikon pensil, ganti `GANTI_DENGAN_ID_DATAB
 
 1. Dashboard, **Workers & Pages**, lalu buat Worker baru dari repositori Git (**Import a repository**).
 2. Izinkan aplikasi GitHub Cloudflare hanya pada repo ini, lalu pilih `pusat-aplikasi-digital-yatabu`.
-3. Nama Worker di dashboard harus **sama** dengan `name` di `wrangler.jsonc` (`pusat-aplikasi-digital-yatabu`), jika tidak build gagal.
+3. Nama Worker di dashboard harus **sama** dengan `name` di `wrangler.jsonc` (`digital`), jika tidak build gagal.
 4. Build command dikosongkan (tidak ada proses build). Deploy command: `npx wrangler deploy`. Branch produksi: `main`.
 5. Simpan dan deploy. Setiap perubahan yang di-commit ke `main` akan men-deploy ulang secara otomatis.
 
 ## 5. Uji hasil deploy
 
-Buka `https://<nama-worker>.<subdomain-akun>.workers.dev/api/health`. Hasil yang diharapkan:
+Buka `https://digital.mtsyatabu.workers.dev/api/health`. Hasil yang diharapkan:
 
 ```
 {"ok":true,"data":{"status":"ok","waktuServer":"...","binding":{"db":true,"dokumen":true,"aset":true}}}
