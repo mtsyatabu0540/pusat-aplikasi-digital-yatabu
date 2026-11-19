@@ -2,8 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
 
   // Nama Worker. Di dashboard Cloudflare, nama Worker harus SAMA dengan nilai ini.
-  // Nama ini ikut membentuk alamat workers.dev. Jangan diganti setelah ada QR baru yang dicetak.
-  "name": "pusat-aplikasi-digital-yatabu",
+  // Alamat: https://digital.mtsyatabu.workers.dev (nama Worker . subdomain akun . workers.dev).
+  // Jangan diganti setelah ada QR baru yang dicetak.
+  "name": "digital",
   "main": "src/index.js",
   "compatibility_date": "2026-11-17",
 
