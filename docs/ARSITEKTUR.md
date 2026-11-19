@@ -70,6 +70,6 @@ export const daftarModul = [tte];
 
 ## Keputusan terbuka yang memengaruhi struktur
 
-- Alamat publik dan nama Worker harus ditetapkan sebelum QR baru pertama dicetak. QR yang sudah tercetak mengikat alamatnya.
+- Alamat publik sudah ditetapkan: `https://digital.mtsyatabu.workers.dev` (Worker `digital`, subdomain akun `mtsyatabu`). Alamat ini tidak boleh berubah setelah QR baru dicetak. Cloudflare menyarankan domain sendiri untuk produksi jangka panjang. Itu keputusan terpisah di kemudian hari.
 - Jalur `/verification?id=...` akan tercetak di QR baru, jadi jalur ini tidak boleh berubah setelah itu.
 - Kebijakan penyematan (frame) halaman verifikasi dan CSP belum ditetapkan. `public/_headers` baru memuat header dasar. Penambahannya masuk Tahap 6.
