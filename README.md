@@ -19,6 +19,10 @@ Fondasi proyek (Tahap 3). Kerangka berjalan, tetapi fitur belum diisi:
 
 Sistem Apps Script lama tetap berjalan, dan QR yang sudah terbit tetap mengarah ke sana sampai migrasi disetujui.
 
+## Alamat produksi
+
+`https://digital.mtsyatabu.workers.dev` (Worker `digital`, subdomain akun `mtsyatabu`).
+
 ## Teknologi
 
 Cloudflare Workers, D1 (metadata), R2 (PDF), Access (login petugas), Wrangler, serta HTML, CSS, dan JavaScript modules. Bahasa antarmuka: Indonesia.
