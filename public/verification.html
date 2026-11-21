@@ -3,25 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Periksa keaslian dan keutuhan dokumen resmi MTs Yatabu.">
+  <meta name="theme-color" content="#0a2e22">
   <title>Verifikasi Dokumen | MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <header class="kepala">
-    <strong>MTs Yatabu</strong>
-    <span>Verifikasi Dokumen Resmi</span>
-  </header>
-  <main>
-    <h1>Verifikasi dokumen</h1>
-    <div class="kartu">
-      <p>Halaman verifikasi di sistem baru belum tersedia (Tahap 9).</p>
-      <p>Jika Anda memindai QR Code pada surat yang sudah terbit, gunakan tautan yang tertera pada QR Code tersebut. Tautan itu tetap berfungsi.</p>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/">Beranda</a>
+        <a href="/verification" aria-current="page">Verifikasi Dokumen</a>
+        <a href="/dashboard">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
     </div>
-    <p class="kecil">
-      Sistem ini digunakan untuk verifikasi metadata dan integritas dokumen. Sistem ini bukan layanan sertifikasi
-      tanda tangan elektronik PSrE. Verifikasi ini tidak dengan sendirinya membuktikan identitas penandatangan
-      atau keabsahan hukum tanda tangan.
-    </p>
+  </header>
+
+  <main id="isi">
+    <section class="hero ringkas">
+      <div class="wadah">
+        <span class="eyebrow">Verifikasi dokumen resmi</span>
+        <h1>Periksa dokumen</h1>
+        <p class="lead">Pindai QR Code pada surat, atau masukkan ID verifikasi yang tercetak di bawah QR Code.</p>
+      </div>
+    </section>
+
+    <section class="bagian">
+      <div class="wadah">
+        <div class="kartu">
+          <form id="form-id" novalidate autocomplete="off">
+            <label for="masukan-id">ID verifikasi</label>
+            <div class="baris-form">
+              <div class="kolom">
+                <input id="masukan-id" type="text" maxlength="40" placeholder="YTB-XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false" aria-describedby="galat-id">
+                <div id="galat-id" class="galat-teks" role="alert"></div>
+              </div>
+              <button id="tombol-periksa" class="tombol tombol-hijau" type="submit">Periksa dokumen</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="hasil" hidden aria-live="polite">
+          <div id="status-kotak" class="status-kotak memeriksa" role="status">
+            <div id="status-ikon"></div>
+            <div>
+              <div id="status-label" class="label">Memeriksa dokumen...</div>
+              <p id="status-pesan" class="pesan"></p>
+            </div>
+          </div>
+          <div id="peringatan" class="catatan" hidden></div>
+          <div id="kartu-dokumen" class="kartu" hidden><h2>Data dokumen</h2><dl id="data-dokumen" class="kv"></dl></div>
+          <div id="kartu-integritas" class="kartu" hidden>
+            <h2>Pemeriksaan integritas berkas</h2>
+            <dl id="data-integritas" class="kv"></dl>
+            <p class="kecil">Hash (SHA-256) menunjukkan bahwa berkas yang tersimpan sama dengan berkas yang tercatat saat penerbitan. Hash tidak membuktikan siapa yang menandatangani surat.</p>
+          </div>
+          <div id="kartu-pdf" class="kartu" hidden>
+            <h2>Berkas PDF final</h2>
+            <p class="kecil">Bandingkan isi berkas dengan surat yang Anda terima.</p>
+            <a id="taut-pdf" class="tombol tombol-hijau" href="/verification" target="_blank" rel="noopener noreferrer">Lihat PDF final</a>
+          </div>
+          <p id="waktu-periksa" class="kecil"></p>
+        </div>
+
+        <div class="catatan info">Sistem ini digunakan untuk verifikasi metadata dan integritas dokumen. Sistem ini bukan layanan sertifikasi tanda tangan elektronik PSrE. Verifikasi ini tidak dengan sendirinya membuktikan identitas penandatangan atau keabsahan hukum tanda tangan.</div>
+      </div>
+    </section>
   </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/verification.js" defer></script>
 </body>
 </html>

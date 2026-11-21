@@ -1,13 +1,17 @@
-// API admin untuk surat dan dokumen.
-// Diisi di Tahap 4. Kontrak yang akan dipakai: POST /api/admin dengan badan { action, payload }.
+// API admin untuk surat dan dokumen: POST /api/admin dengan badan { action, payload }.
+// Aksinya diisi di Tahap 4. Saat ini hanya kerangka: autentikasi, lalu validasi bentuk permintaan.
 
-import { galat } from './utils.js';
+import { belumTersedia } from './errors.js';
 import { wajibLogin } from './auth.js';
+import { bacaJson, validasi } from './validation.js';
 
-export async function tanganiApiAdmin(request, env, ref) {
-  const akses = await wajibLogin(request, env, ref);
-  if (!akses.ok) {
-    return akses.respons;
-  }
-  return galat(501, 'BELUM_DIIMPLEMENTASIKAN', 'Aksi admin dikerjakan di Tahap 4.', ref);
+const SKEMA_PERMINTAAN = {
+  action: { tipe: 'string', wajib: true, min: 1, maks: 60, pola: /^[A-Za-z][A-Za-z0-9]*$/, label: 'Aksi' },
+  payload: { tipe: 'objek', label: 'Payload' }
+};
+
+export async function tanganiApiAdmin(konteks) {
+  await wajibLogin(konteks);
+  const permintaan = validasi(SKEMA_PERMINTAAN, await bacaJson(konteks.request));
+  throw belumTersedia('BELUM_DIIMPLEMENTASIKAN', `Aksi "${permintaan.action}" dikerjakan di Tahap 4.`);
 }

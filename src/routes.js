@@ -1,0 +1,25 @@
+// Pendaftaran semua rute API di satu tempat: rute inti, lalu rute modul dari modules/index.js.
+
+import { Router } from './router.js';
+import { tanganiHealth } from './health.js';
+import { tanganiVerifikasiPublik } from './verification.js';
+import { tanganiApiAdmin } from './documents.js';
+import { daftarModul } from '../modules/index.js';
+
+export function bangunRouter(modul = daftarModul) {
+  const router = new Router();
+
+  router.get('/api/health', tanganiHealth);
+  router.get('/api/public/verify', tanganiVerifikasiPublik);
+  router.post('/api/admin', tanganiApiAdmin);
+
+  for (const m of modul) {
+    for (const r of m.rute) {
+      if (!r.pola.startsWith(`/api/${m.nama}/`)) {
+        throw new Error(`Rute modul "${m.nama}" harus diawali /api/${m.nama}/ (ditemukan: ${r.pola}).`);
+      }
+      router.tambah(r.metode, r.pola, r.tangani);
+    }
+  }
+  return router;
+}

@@ -1,61 +1,48 @@
-// Titik masuk Worker. Hanya melakukan routing. Logika ada di modul masing-masing.
+// Titik masuk Worker. Urutan: preflight CORS, routing, penanganan galat, lalu header keamanan dan CORS.
+// Berkas statis disajikan langsung oleh Cloudflare dari public/ dan tidak melewati kode ini.
 
-import { buatRef, galat, sukses, sekarangIso, metodeTidakDiizinkan } from './utils.js';
-import { tanganiApiAdmin } from './documents.js';
-import { tanganiVerifikasiPublik } from './verification.js';
-import { daftarModul } from '../modules/index.js';
+import { buatRef } from './utils.js';
+import { ruteTidakDitemukan, tanganiGalat } from './errors.js';
+import { tanganiPreflight, tambahHeaderCors } from './cors.js';
+import { bangunRouter } from './routes.js';
 
-// Rute modul disiapkan sekali. Rute yang melanggar aturan awalan membuat Worker gagal saat dimuat.
-const ruteModul = daftarModul.flatMap((modul) =>
-  modul.rute.map((rute) => {
-    if (!rute.pola.startsWith(`/api/${modul.nama}/`)) {
-      throw new Error(`Rute modul "${modul.nama}" harus diawali /api/${modul.nama}/ (ditemukan: ${rute.pola}).`);
-    }
-    return { ...rute, metode: rute.metode.toUpperCase() };
-  })
-);
+const router = bangunRouter();
 
-function cocokPola(pola, path) {
-  return pola.endsWith('/*') ? path.startsWith(pola.slice(0, -1)) : pola === path;
+const HEADER_KEAMANAN_API = {
+  'x-content-type-options': 'nosniff',
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'"
+};
+
+function finalisasi(respons, request, env) {
+  const headers = new Headers(respons.headers);
+  for (const [nama, nilai] of Object.entries(HEADER_KEAMANAN_API)) {
+    if (!headers.has(nama)) { headers.set(nama, nilai); }
+  }
+  tambahHeaderCors(headers, request, env);
+  return new Response(respons.body, { status: respons.status, statusText: respons.statusText, headers });
 }
 
 export default {
   async fetch(request, env, ctx) {
-    const ref = buatRef();
-    try {
-      const { pathname } = new URL(request.url);
-
-      if (pathname === '/api/health') {
-        if (request.method !== 'GET') { return metodeTidakDiizinkan(ref, 'GET'); }
-        return sukses({
-          status: 'ok',
-          waktuServer: sekarangIso(),
-          binding: { db: Boolean(env.DB), dokumen: Boolean(env.DOKUMEN), aset: Boolean(env.ASSETS) }
-        });
-      }
-
-      if (pathname === '/api/public/verify') {
-        if (request.method !== 'GET') { return metodeTidakDiizinkan(ref, 'GET'); }
-        return await tanganiVerifikasiPublik(request, env, ref);
-      }
-
-      if (pathname === '/api/admin') {
-        if (request.method !== 'POST') { return metodeTidakDiizinkan(ref, 'POST'); }
-        return await tanganiApiAdmin(request, env, ref);
-      }
-
-      const rute = ruteModul.find((r) => r.metode === request.method && cocokPola(r.pola, pathname));
-      if (rute) {
-        return await rute.tangani(request, env, ctx, ref);
-      }
-
-      if (pathname.startsWith('/api/')) {
-        return galat(404, 'RUTE_TIDAK_DITEMUKAN', 'Rute API tidak ditemukan.', ref);
-      }
-      return env.ASSETS.fetch(request);
-    } catch (e) {
-      console.error(`[${ref}] ${e && e.stack ? e.stack : e}`);
-      return galat(500, 'GALAT_INTERNAL', 'Terjadi kesalahan internal. Sampaikan kode rujukan ini kepada pemilik sistem.', ref);
+    const url = new URL(request.url);
+    const adalahApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+    if (!adalahApi) {
+      return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Halaman tidak ditemukan.', { status: 404 });
     }
+
+    const ref = buatRef();
+    let respons;
+    try {
+      respons = tanganiPreflight(request, env, ref);
+      if (!respons) {
+        respons = await router.tangani({ request, env, ctx, ref, url, param: {} });
+      }
+      if (!respons) { throw ruteTidakDitemukan(); }
+    } catch (e) {
+      respons = tanganiGalat(e, ref);
+    }
+    return finalisasi(respons, request, env);
   }
 };

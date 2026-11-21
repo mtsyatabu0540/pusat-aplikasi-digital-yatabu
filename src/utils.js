@@ -1,4 +1,8 @@
-// Fungsi pembantu bersama. Tidak bergantung pada modul lain.
+// Fungsi pembantu bersama dan bentuk respons JSON standar. Tidak bergantung pada modul lain.
+//
+// Sukses : { "ok": true, "data": ... }
+// Gagal  : { "ok": false, "kode": "...", "pesan": "...", "ref": "XXXXXXXX", "rincian": [...]? }
+// Bentuk ini sama dengan sistem Apps Script lama.
 
 const HEADER_JSON = {
   'content-type': 'application/json; charset=utf-8',
@@ -24,20 +28,14 @@ export function jsonResponse(isi, status = 200, headerTambahan = {}) {
   });
 }
 
-/** Respons sukses API: { ok: true, data }. */
+/** Respons sukses API. */
 export function sukses(data, status = 200) {
   return jsonResponse({ ok: true, data }, status);
 }
 
-/** Respons galat API: { ok: false, kode, pesan, ref }. Bentuk ini sama dengan sistem lama. */
-export function galat(status, kode, pesan, ref) {
-  return jsonResponse({ ok: false, kode, pesan, ref }, status);
-}
-
-export function metodeTidakDiizinkan(ref, metodeBoleh) {
-  return jsonResponse(
-    { ok: false, kode: 'METODE_TIDAK_DIIZINKAN', pesan: `Gunakan metode ${metodeBoleh}.`, ref },
-    405,
-    { allow: metodeBoleh }
-  );
+/** Respons galat API. `rincian` berisi daftar { field, pesan } untuk galat validasi. */
+export function galat(status, kode, pesan, ref, rincian = null, headerTambahan = {}) {
+  const badan = { ok: false, kode, pesan, ref };
+  if (rincian) { badan.rincian = rincian; }
+  return jsonResponse(badan, status, headerTambahan);
 }

@@ -3,20 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dashboard petugas Pusat Aplikasi Digital MTs Yatabu.">
+  <meta name="theme-color" content="#0a2e22">
   <title>Dashboard | MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <header class="kepala">
-    <strong>Pusat Aplikasi Digital</strong>
-    <span>MTs Yatabu</span>
-  </header>
-  <main>
-    <h1>Dashboard</h1>
-    <div class="kartu">
-      <p>Dashboard petugas belum tersedia. Halaman ini hanya kerangka dan tidak memuat data apa pun.</p>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/">Beranda</a>
+        <a href="/verification">Verifikasi Dokumen</a>
+        <a href="/dashboard" aria-current="page">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
     </div>
-    <p class="kecil"><a href="/">Kembali ke beranda</a></p>
+  </header>
+
+  <main id="isi" class="wadah">
+    <div class="dash">
+      <aside class="samping" aria-label="Menu dashboard">
+        <h2>Menu</h2>
+        <ul>
+          <li><a href="/dashboard" aria-current="page">Ringkasan</a></li>
+          <li><span class="nonaktif">Dokumen dan TTE <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">Administrasi <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">SDM <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">Akademik <span class="badge">Segera</span></span></li>
+        </ul>
+      </aside>
+      <div>
+        <h1>Dashboard</h1>
+        <div class="catatan">Dashboard petugas belum tersedia. Halaman ini hanya kerangka dan tidak memuat data surat. Akses akan dilindungi Cloudflare Access pada Tahap 6.</div>
+        <div class="grid grid-2">
+          <article class="kartu"><div class="label-kecil">Status layanan</div><div id="nilai-layanan" class="stat-nilai" data-status="memeriksa" role="status">Memeriksa...</div><p>Hasil pemeriksaan <code>/api/health</code>.</p></article>
+          <article class="kartu"><div class="label-kecil">Waktu server</div><div id="nilai-waktu" class="stat-nilai">-</div><p>Zona waktu Asia/Jakarta.</p></article>
+          <article class="kartu"><div class="label-kecil">Database (D1)</div><div id="nilai-db" class="stat-nilai" data-status="memeriksa">-</div><p>Penyimpanan metadata.</p></article>
+          <article class="kartu"><div class="label-kecil">Penyimpanan berkas (R2)</div><div id="nilai-bucket" class="stat-nilai" data-status="memeriksa">-</div><p>Penyimpanan PDF.</p></article>
+        </div>
+        <p><button id="muat-ulang" class="tombol tombol-hijau" type="button">Periksa ulang</button></p>
+      </div>
+    </div>
   </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/dashboard.js" defer></script>
 </body>
 </html>

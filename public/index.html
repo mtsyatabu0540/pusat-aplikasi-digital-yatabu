@@ -3,27 +3,92 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Pusat Aplikasi Digital MTs Yatabu: layanan digital terpadu madrasah.">
+  <meta name="theme-color" content="#0a2e22">
   <title>Pusat Aplikasi Digital MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <header class="kepala">
-    <strong>Pusat Aplikasi Digital</strong>
-    <span>MTs Yatabu</span>
-  </header>
-  <main>
-    <h1>Selamat datang</h1>
-    <div class="kartu">
-      <p>Portal ini sedang dalam pembangunan. Layanan akan ditambahkan secara bertahap.</p>
-      <p>
-        <a class="tombol" href="/verification">Verifikasi dokumen</a>
-        <a class="tombol sekunder" href="/login">Masuk petugas</a>
-      </p>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/" aria-current="page">Beranda</a>
+        <a href="/verification">Verifikasi Dokumen</a>
+        <a href="/dashboard">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
     </div>
-    <p class="kecil">
-      Sistem verifikasi dokumen ini menggunakan QR Code untuk memeriksa metadata dan integritas dokumen.
-      Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).
-    </p>
+  </header>
+
+  <main id="isi">
+    <section class="hero">
+      <div class="wadah">
+        <span class="eyebrow">MTs Yatabu</span>
+        <h1>Pusat Aplikasi Digital MTs Yatabu</h1>
+        <p class="lead">Satu pintu untuk layanan digital madrasah: verifikasi dokumen resmi, administrasi, sumber daya manusia, dan akademik. Dikembangkan bertahap, aman, dan mudah dipakai dari komputer maupun ponsel.</p>
+        <div class="aksi">
+          <a class="tombol tombol-emas" href="/verification">Verifikasi dokumen</a>
+          <a class="tombol tombol-garis" href="/login">Masuk petugas</a>
+        </div>
+        <span id="status-layanan" class="status-chip" data-status="memeriksa" role="status">Memeriksa layanan...</span>
+      </div>
+    </section>
+
+    <section class="bagian">
+      <div class="wadah">
+        <div class="judul-bagian">
+          <h2>Layanan</h2>
+          <p>Layanan ditambahkan secara bertahap. Yang belum tersedia ditandai jelas.</p>
+        </div>
+        <div class="grid grid-4">
+          <article class="kartu">
+            <div class="ikon-kotak"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+            <h3>Verifikasi dokumen <span class="badge">Dalam pengembangan</span></h3>
+            <p>Memeriksa keaslian dan keutuhan surat resmi lewat QR Code.</p>
+          </article>
+          <article class="kartu">
+            <div class="ikon-kotak"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
+            <h3>Administrasi <span class="badge">Segera</span></h3>
+            <p>Pengelolaan surat dan arsip madrasah.</p>
+          </article>
+          <article class="kartu">
+            <div class="ikon-kotak"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.8 4 4.5"/></svg></div>
+            <h3>SDM <span class="badge">Segera</span></h3>
+            <p>Data dan layanan untuk guru dan tenaga kependidikan.</p>
+          </article>
+          <article class="kartu">
+            <div class="ikon-kotak"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg></div>
+            <h3>Akademik <span class="badge">Segera</span></h3>
+            <p>Layanan akademik untuk siswa dan guru.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="bagian putih">
+      <div class="wadah">
+        <div class="judul-bagian">
+          <h2>Tentang verifikasi dokumen</h2>
+          <p>Setiap surat resmi yang terbit memuat QR Code. Dengan memindainya, siapa pun dapat memeriksa status surat dan keutuhan berkasnya tanpa perlu masuk.</p>
+        </div>
+        <div class="catatan info">Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE). Hasil verifikasi tidak dengan sendirinya membuktikan identitas penandatangan atau keabsahan hukum tanda tangan.</div>
+        <p><a class="tombol tombol-hijau" href="/verification">Periksa dokumen sekarang</a></p>
+      </div>
+    </section>
   </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/common.js" defer></script>
 </body>
 </html>

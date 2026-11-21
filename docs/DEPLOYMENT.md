@@ -45,14 +45,16 @@ Di GitHub, buka `wrangler.jsonc`, klik ikon pensil, ganti `GANTI_DENGAN_ID_DATAB
 Buka `https://digital.mtsyatabu.workers.dev/api/health`. Hasil yang diharapkan:
 
 ```
-{"ok":true,"data":{"status":"ok","waktuServer":"...","binding":{"db":true,"dokumen":true,"aset":true}}}
+{"ok":true,"data":{"layanan":"Pusat Aplikasi Digital MTs Yatabu","status":"ok","waktuServer":"...","binding":{"DB":{"status":"terhubung"},"BUCKET":{"status":"terhubung"}}}}
 ```
+
+Arti `status`: `ok` (semua binding terhubung), `sebagian` (ada binding yang `belum_dikonfigurasi`), `galat` (HTTP 503, ada binding yang tidak merespons).
 
 Buka juga `/`, `/login`, `/dashboard`, dan `/verification`. Semuanya harus tampil sebagai halaman kerangka.
 
 ## 6. Rahasia dan variabel
 
-Rahasia (misalnya kunci tanda tangan baris pada Tahap 7) diatur di dashboard: Worker, **Settings**, **Variables and Secrets**, tambahkan dengan tipe **Secret**. Jangan menulis rahasia di `wrangler.jsonc`, kode, atau dokumen apa pun di repo. Variabel publik non-rahasia boleh di bagian `vars` di `wrangler.jsonc`.
+Rahasia (misalnya kunci tanda tangan baris pada Tahap 7) diatur di dashboard: Worker, **Settings**, **Variables and Secrets**, tambahkan dengan tipe **Secret**. Jangan menulis rahasia di `wrangler.jsonc`, kode, atau dokumen apa pun di repo. Variabel publik non-rahasia boleh di bagian `vars` di `wrangler.jsonc`. `CORS_ORIGINS` kosong berarti hanya same-origin dan sebaiknya dibiarkan kosong sampai ada situs lain yang memang perlu memanggil API. Isi hanya dengan origin lengkap (contoh `https://contoh.id`), tidak pernah `*`.
 
 ## 7. Migrasi database
 
@@ -73,5 +75,6 @@ Di dashboard, buka Worker, lalu bagian **Deployments** (atau **Versions**) dan p
 | Build gagal, nama Worker tidak cocok | `name` di `wrangler.jsonc` berbeda dari nama di dashboard | Samakan keduanya |
 | Deploy gagal pada D1 | `database_id` masih teks pengganti atau salah | Isi ID dari langkah 1 |
 | Deploy gagal pada R2 | Bucket belum dibuat atau namanya berbeda | Buat bucket, sesuaikan `bucket_name` |
-| `/api/health` menampilkan `"db": false` atau `"dokumen": false` | Binding tidak terpasang | Periksa `d1_databases` dan `r2_buckets` di `wrangler.jsonc` |
+| `/api/health` menampilkan `belum_dikonfigurasi` | Binding tidak ada di konfigurasi | Periksa `d1_databases` dan `r2_buckets` di `wrangler.jsonc` |
+| `/api/health` menampilkan HTTP 503 (`galat`) | D1 atau R2 tidak merespons | Periksa ID database dan nama bucket, lalu lihat log Worker dengan kode rujukan |
 | Halaman `/verification` menampilkan 404 | Berkas `public/verification.html` tidak ada atau salah letak | Pastikan berkas ada di folder `public/` |

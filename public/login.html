@@ -3,21 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Masuk petugas Pusat Aplikasi Digital MTs Yatabu.">
+  <meta name="theme-color" content="#0a2e22">
   <title>Masuk Petugas | MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <header class="kepala">
-    <strong>Pusat Aplikasi Digital</strong>
-    <span>MTs Yatabu</span>
-  </header>
-  <main>
-    <h1>Masuk petugas</h1>
-    <div class="kartu">
-      <p>Halaman petugas dilindungi Cloudflare Access. Autentikasi dipasang pada Tahap 6.</p>
-      <p><a class="tombol" href="/dashboard">Ke dashboard</a></p>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/">Beranda</a>
+        <a href="/verification">Verifikasi Dokumen</a>
+        <a href="/dashboard">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
     </div>
-    <p class="kecil"><a href="/">Kembali ke beranda</a></p>
+  </header>
+
+  <main id="isi" class="masuk-bungkus">
+    <div class="wadah">
+      <section class="masuk-kartu" aria-labelledby="judul-masuk">
+        <div class="logo" aria-hidden="true">Y</div>
+        <h1 id="judul-masuk">Masuk petugas</h1>
+        <p class="sub">Pusat Aplikasi Digital MTs Yatabu</p>
+        <p>Halaman petugas dilindungi Cloudflare Access. Setelah dipasang, masuk dilakukan dengan cara berikut:</p>
+        <ol class="langkah">
+          <li>Klik tombol masuk di bawah.</li>
+          <li>Masukkan email petugas yang terdaftar.</li>
+          <li>Masukkan kode yang dikirim ke email Anda.</li>
+        </ol>
+        <div class="catatan">Mode pengembangan: autentikasi belum aktif (Tahap 6). Dashboard saat ini hanya kerangka dan tidak memuat data apa pun.</div>
+        <p><a class="tombol tombol-hijau" href="/dashboard">Masuk ke dashboard</a></p>
+        <p class="kecil"><a href="/">Kembali ke beranda</a></p>
+      </section>
+    </div>
   </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/common.js" defer></script>
 </body>
 </html>

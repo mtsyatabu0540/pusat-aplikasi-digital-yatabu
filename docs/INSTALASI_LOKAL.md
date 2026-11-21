@@ -31,13 +31,19 @@ Pengembangan lokal tidak wajib. Produksi dapat dikelola dari GitHub lewat browse
 
    Peringatan tentang `database_id` yang masih teks pengganti wajar sebelum database D1 dibuat.
 
-4. Jalankan lokal:
+4. Jalankan uji backend:
+
+   ```
+   npm test
+   ```
+
+5. Jalankan lokal:
 
    ```
    npm run dev
    ```
 
-5. Buka `http://localhost:8787/` di browser, lalu `http://localhost:8787/api/health`. Hasil yang diharapkan: JSON dengan `"ok": true` dan `"status": "ok"`.
+6. Buka `http://localhost:8787/` di browser, lalu `http://localhost:8787/api/health`. Hasil yang diharapkan: JSON dengan `"ok": true`. Di mode lokal, binding `DB` dan `BUCKET` dibuat oleh Wrangler dan seharusnya `terhubung`. Jika salah satu tertulis `belum_dikonfigurasi`, binding itu tidak ada di `wrangler.jsonc`.
 
 ## Rahasia lokal
 
@@ -60,5 +66,7 @@ Data lokal tersimpan di folder `.wrangler/` yang diabaikan Git.
 | `npm install` gagal | Node.js terlalu lama | Periksa `node --version`, pasang versi 20 atau lebih baru |
 | Port 8787 sudah dipakai | Program lain memakai port itu | `npx wrangler dev --port 8788` |
 | `wrangler dev` menolak `database_id` | Teks pengganti tidak berbentuk ID | Di salinan lokal saja, isi ID sementara berbentuk UUID. Jangan di-commit |
-| `/api/health` menampilkan `"db": false` | Binding D1 tidak terbaca | Periksa bagian `d1_databases` di `wrangler.jsonc` |
+| `/api/health` menampilkan `"DB": { "status": "belum_dikonfigurasi" }` | Binding D1 tidak terbaca | Periksa bagian `d1_databases` di `wrangler.jsonc` |
+| `/api/health` menampilkan `"status": "galat"` dan HTTP 503 | D1 atau R2 tidak merespons | Lihat log `wrangler dev`, cari baris dengan kode rujukan yang sama |
+| `npm test` gagal pada versi Node lama | Node di bawah 20 | Pasang Node.js 20 atau lebih baru |
 | `npm run periksa` melaporkan dugaan rahasia | Ada teks mirip token atau kata sandi | Hapus dari berkas tersebut, pindahkan ke `.dev.vars` atau dashboard |

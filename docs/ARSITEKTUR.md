@@ -2,35 +2,102 @@
 
 ## Gambaran
 
-Satu Worker Cloudflare menyajikan berkas statis dari `public/` dan menjalankan API di `/api/*`. Metadata disimpan di D1 (binding `DB`), PDF di R2 (binding `DOKUMEN`). Halaman petugas dilindungi Cloudflare Access (Tahap 6). Halaman verifikasi publik tidak memerlukan login.
+Satu Worker Cloudflare menyajikan berkas statis dari `public/` dan menjalankan API di `/api/*`. Metadata disimpan di D1 (binding `DB`), PDF di R2 (binding `BUCKET`). Halaman petugas dilindungi Cloudflare Access (Tahap 6). Halaman verifikasi publik tidak memerlukan login.
 
 ## Alur permintaan
 
-1. Permintaan berkas statis (`/`, `/login`, `/dashboard`, `/verification`, `/assets/...`) dilayani dari `public/`. Alamat tanpa `.html` melayani berkas `.html` yang bersangkutan (perilaku bawaan Workers Static Assets).
-2. Permintaan `/api/*` selalu dijalankan oleh `src/index.js` (diatur `run_worker_first` di `wrangler.jsonc`).
-3. `src/index.js` hanya melakukan routing: rute inti, lalu rute modul dari `modules/index.js`, lalu 404.
+1. Berkas statis (`/`, `/login`, `/dashboard`, `/verification`, `/assets/...`) dilayani langsung dari `public/` dengan header dari `public/_headers`. Alamat tanpa `.html` melayani berkas `.html` yang bersangkutan (perilaku bawaan Workers Static Assets).
+2. Permintaan `/api/*` selalu dijalankan oleh `src/index.js` (diatur `run_worker_first` di `wrangler.jsonc`). Urutannya:
+   1. Preflight CORS (`src/cors.js`).
+   2. Router (`src/router.js`, rute didaftarkan di `src/routes.js`).
+   3. Penanganan galat terpusat (`src/errors.js`). Galat yang bukan galat aplikasi tidak pernah dibocorkan: pengguna hanya menerima kode rujukan.
+   4. Header keamanan dan header CORS ditambahkan ke semua respons API.
 
 ## Peta berkas
 
 | Berkas | Fungsi | Diisi pada |
 |---|---|---|
-| `src/index.js` | Routing, penangan galat | Tahap 3 (selesai) |
-| `src/utils.js` | Respons JSON, kode rujukan, waktu `+07:00` | Tahap 3 (selesai) |
+| `src/index.js` | Titik masuk: urutan middleware | Tahap 3 (selesai) |
+| `src/routes.js` | Pendaftaran semua rute (inti dan modul) | Tahap 3 (selesai) |
+| `src/router.js` | Router: parameter, wildcard, 404, 405, deteksi tabrakan | Tahap 3 (selesai) |
+| `src/errors.js` | `GalatAplikasi` dan penangan galat | Tahap 3 (selesai) |
+| `src/validation.js` | Baca JSON aman, validasi skema, sanitasi teks | Tahap 3 (selesai) |
+| `src/cors.js` | CORS aman | Tahap 3 (selesai) |
+| `src/health.js` | `GET /api/health` | Tahap 3 (selesai) |
+| `src/utils.js` | Respons JSON standar, kode rujukan, waktu `+07:00` | Tahap 3 (selesai) |
 | `src/auth.js` | Validasi token Access, daftar akun, peran | Tahap 6 |
 | `src/documents.js` | API admin surat dan dokumen | Tahap 4 |
 | `src/verification.js` | Verifikasi publik | Tahap 9 |
 | `modules/index.js` | Daftar modul | Tahap 3 (selesai) |
 | `modules/<nama>/` | Modul tambahan (tte, administrasi, sdm, akademik) | Tahap 7 dan 12 |
 | `migrations/` | Skema D1 | Tahap 5 |
+| `tests/` | Uji backend (`npm test`) | Tahap 3 dan seterusnya |
 | `scripts/` | Alat bantu pengembangan | Sesuai kebutuhan |
+
+## Binding
+
+| Binding | Layanan | Nama di Cloudflare |
+|---|---|---|
+| `DB` | D1 | `yatabu-db` |
+| `BUCKET` | R2 | `yatabu-dokumen` |
+| `ASSETS` | Berkas statis | `public/` |
+
+Kode tidak pernah menganggap binding tersedia. `/api/health` melaporkan tiap binding sebagai `belum_dikonfigurasi` (tidak ada di konfigurasi), `terhubung` (lolos pemeriksaan ringan), atau `galat` (gagal atau tidak merespons dalam 3 detik). Hasilnya disimpan 30 detik agar endpoint publik ini tidak membebani D1 dan R2.
 
 ## Kontrak API
 
 Bentuk ini sengaja sama dengan sistem Apps Script lama agar kode klien lama mudah dipindah.
 
-- `GET /api/health`: `{ "ok": true, "data": { "status": "ok", "waktuServer": "...", "binding": { "db": true, "dokumen": true, "aset": true } } }`
-- `GET /api/public/verify?id=YTB-XXXX-XXXX-XXXX`: status `VALID`, `DICABUT`, `TIDAK_DITEMUKAN`, `TIDAK_DAPAT_DIVERIFIKASI`, atau `INTEGRITAS_TIDAK_SESUAI`. Selama Tahap 9 belum dikerjakan, jawabannya selalu `TIDAK_DAPAT_DIVERIFIKASI` (HTTP 501).
-- `POST /api/admin` dengan badan `{ "action": "...", "payload": { } }`. Sukses: `{ "ok": true, "data": ... }`. Gagal: `{ "ok": false, "kode": "...", "pesan": "...", "ref": "XXXXXXXX" }`. Selama Tahap 6 dan 4 belum dikerjakan, jawabannya selalu 501.
+- Sukses: `{ "ok": true, "data": ... }`
+- Gagal: `{ "ok": false, "kode": "...", "pesan": "...", "ref": "XXXXXXXX", "rincian": [{ "field": "...", "pesan": "..." }] }` (`rincian` hanya ada pada galat validasi)
+
+| Endpoint | Fungsi | Status saat ini |
+|---|---|---|
+| `GET /api/health` | Status Worker dan binding. 200 bila semua binding yang dikonfigurasi sehat, 503 bila ada yang `galat` | Selesai |
+| `GET /api/public/verify?id=...` | Verifikasi publik. Status: `VALID`, `DICABUT`, `TIDAK_DITEMUKAN`, `TIDAK_DAPAT_DIVERIFIKASI`, `INTEGRITAS_TIDAK_SESUAI` | Selalu `TIDAK_DAPAT_DIVERIFIKASI` (501) sampai Tahap 9 |
+| `POST /api/admin` | Badan `{ "action": "...", "payload": { } }` | Selalu 501 sampai Tahap 6 dan 4 |
+
+Kode galat:
+
+| Kode | HTTP | Arti |
+|---|---|---|
+| `RUTE_TIDAK_DITEMUKAN` | 404 | Alamat API tidak ada |
+| `METODE_TIDAK_DIIZINKAN` | 405 | Metode salah. Header `Allow` berisi metode yang benar |
+| `URL_TIDAK_VALID` | 400 | Alamat mengandung karakter rusak |
+| `JSON_TIDAK_VALID` | 400 | Badan bukan JSON atau bukan objek |
+| `JENIS_MEDIA_TIDAK_DIDUKUNG` | 415 | Content-Type bukan `application/json` |
+| `PERMINTAAN_TERLALU_BESAR` | 413 | Badan melebihi 20.000 byte |
+| `INPUT_TIDAK_VALID` | 422 | Validasi gagal, rincian per field |
+| `ORIGIN_DITOLAK` | 403 | Preflight dari origin yang tidak terdaftar |
+| `AUTENTIKASI_BELUM_TERSEDIA` | 501 | Rute admin ditutup sampai Tahap 6 |
+| `BELUM_DIIMPLEMENTASIKAN` | 501 | Fitur dikerjakan di tahap berikutnya |
+| `BINDING_GALAT` | 503 | D1 atau R2 tidak merespons |
+| `GALAT_INTERNAL` | 500 | Kesalahan tak terduga. Hanya kode rujukan yang diberikan |
+
+## CORS
+
+Bawaan hanya same-origin: tidak ada header CORS. Origin lain didaftarkan di variabel `CORS_ORIGINS` pada `wrangler.jsonc`, dipisah koma (contoh `https://contoh.id`). Aturannya:
+
+- Origin dipantulkan persis, tidak pernah `*`. Entri `*` atau yang bukan origin sah diabaikan.
+- Hanya `https`, atau `http` untuk `localhost`.
+- Metode: `GET, POST, OPTIONS`. Header: `Content-Type`. Tanpa kredensial lintas origin.
+- Preflight dari origin yang tidak terdaftar dijawab 403.
+- Perlindungan CSRF untuk rute admin ditambahkan di Tahap 6.
+
+## Validasi request
+
+- `bacaJson(request)` menolak jenis media yang salah, badan melebihi batas (dibaca sambil diukur, tidak mengandalkan `Content-Length`), JSON rusak, dan JSON yang bukan objek.
+- `validasi(skema, data)` memeriksa tipe, wajib, panjang, pola, enum, dan menolak field yang tidak ada di skema. Hasilnya hanya berisi field di skema.
+- `bacaQuery(url, skema)` memvalidasi query string dengan konversi angka dan boolean.
+
+Contoh skema:
+
+```js
+const SKEMA = {
+  nomor: { tipe: 'string', wajib: true, min: 3, maks: 100, label: 'Nomor surat' },
+  versi: { tipe: 'integer', min: 1, bawaan: 1 }
+};
+```
 
 ## Menambah modul tanpa mengubah fondasi
 
@@ -38,11 +105,19 @@ Bentuk ini sengaja sama dengan sistem Apps Script lama agar kode klien lama muda
 
 ```js
 import { sukses } from '../../src/utils.js';
+import { wajibLogin } from '../../src/auth.js';
 
 export default {
   nama: 'tte',
   rute: [
-    { metode: 'GET', pola: '/api/tte/ping', tangani: async (request, env, ctx, ref) => sukses({ pesan: 'pong' }) }
+    {
+      metode: 'GET',
+      pola: '/api/tte/surat/:id',
+      tangani: async (konteks) => {
+        await wajibLogin(konteks);
+        return sukses({ id: konteks.param.id });
+      }
+    }
   ]
 };
 ```
@@ -54,10 +129,20 @@ import tte from './tte/index.js';
 export const daftarModul = [tte];
 ```
 
-3. Semua rute wajib diawali `/api/<nama>/`. Worker gagal dimuat jika aturan ini dilanggar.
-4. Rute admin wajib memanggil `wajibLogin` dari `src/auth.js` di awal.
-5. Skema database ditambahkan sebagai migrasi pada rentang nomor modul (lihat `migrations/README.md`).
-6. Halaman antarmuka modul, bila ada, ditaruh di `public/<nama>/`.
+3. `konteks` berisi `{ request, env, ctx, ref, url, param }`.
+4. Semua rute wajib diawali `/api/<nama>/`. Rute yang bertabrakan dengan rute lain membuat Worker gagal dimuat, jadi kesalahan terlihat saat pengembangan.
+5. Bila beberapa rute cocok, yang paling spesifik menang: segmen tetap, lalu parameter, lalu wildcard.
+6. Rute admin wajib memanggil `wajibLogin` di awal.
+7. Skema database ditambahkan sebagai migrasi pada rentang nomor modul (lihat `migrations/README.md`).
+8. Halaman antarmuka modul, bila ada, ditaruh di `public/<nama>/`.
+
+## Frontend
+
+- Halaman: `index.html`, `login.html`, `dashboard.html`, `verification.html`. Gaya di `assets/styles.css`, tanpa font atau pustaka eksternal.
+- Skrip: `common.js` (menu seluler dan status layanan), `dashboard.js`, `verification.js`. Semua skrip berasal dari domain sendiri.
+- Aturan CSP (`public/_headers`): tidak ada skrip, gaya, atau atribut event inline. Data dari server selalu dimasukkan sebagai teks (tanpa `innerHTML`). `npm run periksa` memeriksa aturan ini.
+- Halaman verifikasi gagal tertutup di sisi klien: `VALID` hanya ditampilkan bila pemeriksaan integritas dilakukan, cocok, dan dokumen sesuai ID. Tautan PDF hanya ditampilkan bila berasal dari `/api/public/`.
+- Warna: hijau tua, putih, dan aksen emas. Responsif untuk desktop dan ponsel.
 
 ## Aturan keamanan
 
@@ -72,4 +157,4 @@ export const daftarModul = [tte];
 
 - Alamat publik sudah ditetapkan: `https://digital.mtsyatabu.workers.dev` (Worker `digital`, subdomain akun `mtsyatabu`). Alamat ini tidak boleh berubah setelah QR baru dicetak. Cloudflare menyarankan domain sendiri untuk produksi jangka panjang. Itu keputusan terpisah di kemudian hari.
 - Jalur `/verification?id=...` akan tercetak di QR baru, jadi jalur ini tidak boleh berubah setelah itu.
-- Kebijakan penyematan (frame) halaman verifikasi dan CSP belum ditetapkan. `public/_headers` baru memuat header dasar. Penambahannya masuk Tahap 6.
+- Kebijakan penyematan (frame) halaman verifikasi belum ditetapkan. Saat ini semua halaman melarang disematkan (`frame-ancestors 'none'`). Jika halaman verifikasi perlu disematkan di situs lain, itu keputusan tersendiri di Tahap 6.

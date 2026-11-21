@@ -10,8 +10,9 @@ Fondasi proyek (Tahap 3). Kerangka berjalan, tetapi fitur belum diisi:
 
 | Bagian | Status |
 |---|---|
-| Routing, respons JSON, `/api/health` | Selesai |
-| Halaman kerangka (beranda, login, dashboard, verifikasi) | Selesai |
+| Routing, penanganan galat, validasi request, respons JSON standar, CORS | Selesai |
+| `/api/health` dengan pemeriksaan binding D1 (`DB`) dan R2 (`BUCKET`) | Selesai |
+| Halaman beranda, login, dashboard dasar, dan verifikasi publik | Selesai (tampilan). Isinya menyusul bertahap |
 | Autentikasi admin | Belum (Tahap 6). Sementara ditutup |
 | API admin surat dan dokumen | Belum (Tahap 4) |
 | Database D1 | Belum (Tahap 5) |
@@ -35,6 +36,7 @@ pusat-aplikasi-digital-yatabu/
 ├── src/                 Kode Worker (index, auth, documents, verification, utils)
 ├── modules/             Modul tambahan: tte, administrasi, sdm, akademik
 ├── migrations/          Migrasi skema D1
+├── tests/               Uji backend
 ├── docs/                Dokumentasi
 ├── scripts/             Alat bantu pengembangan
 ├── wrangler.jsonc       Konfigurasi Cloudflare
@@ -44,7 +46,7 @@ pusat-aplikasi-digital-yatabu/
 
 ## Dokumentasi
 
-- `docs/ARSITEKTUR.md`: alur permintaan, kontrak API, cara menambah modul.
+- `docs/ARSITEKTUR.md`: alur permintaan, binding, kontrak API, CORS, validasi, cara menambah modul.
 - `docs/INSTALASI_LOKAL.md`: menjalankan di komputer sendiri (opsional).
 - `docs/DEPLOYMENT.md`: membuat D1 dan R2, menghubungkan GitHub, dan uji hasil deploy.
 
@@ -53,7 +55,8 @@ pusat-aplikasi-digital-yatabu/
 | Perintah | Fungsi |
 |---|---|
 | `npm install` | Memasang dependensi (hanya Wrangler) |
-| `npm run periksa` | Memeriksa berkas wajib, sintaks, konfigurasi, dan pola rahasia |
+| `npm test` | Menjalankan uji backend |
+| `npm run periksa` | Memeriksa berkas wajib, sintaks, konfigurasi, pola rahasia, dan aturan frontend |
 | `npm run dev` | Menjalankan lokal di `http://localhost:8787` |
 | `npm run deploy` | Men-deploy ke Cloudflare |
 

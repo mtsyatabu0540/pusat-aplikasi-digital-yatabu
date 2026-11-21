@@ -2,8 +2,12 @@
 // Diisi di Tahap 9. Sampai saat itu tidak pernah menjawab VALID (gagal tertutup).
 
 import { jsonResponse, sekarangIso } from './utils.js';
+import { bacaQuery } from './validation.js';
 
-export async function tanganiVerifikasiPublik(request, env, ref) {
+const SKEMA_QUERY = { id: { tipe: 'string', wajib: true, maks: 40, label: 'ID verifikasi' } };
+
+export async function tanganiVerifikasiPublik(konteks) {
+  bacaQuery(konteks.url, SKEMA_QUERY);
   return jsonResponse(
     {
       status: 'TIDAK_DAPAT_DIVERIFIKASI',
@@ -14,7 +18,7 @@ export async function tanganiVerifikasiPublik(request, env, ref) {
       tautanPdf: '',
       peringatan: '',
       waktuPeriksa: sekarangIso(),
-      ref
+      ref: konteks.ref
     },
     501
   );

@@ -11,6 +11,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "periksa": "node scripts/periksa-proyek.mjs",
+    "test": "node --test",
     "d1:migrasi:lokal": "wrangler d1 migrations apply yatabu-db --local",
     "d1:migrasi:produksi": "wrangler d1 migrations apply yatabu-db --remote"
   },

@@ -9,9 +9,11 @@ import { fileURLToPath } from 'node:url';
 const akar = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const BERKAS_WAJIB = [
   'package.json', 'wrangler.jsonc', '.gitignore', 'README.md',
-  'public/index.html', 'public/login.html', 'public/dashboard.html', 'public/verification.html', 'public/assets/styles.css',
-  'src/index.js', 'src/auth.js', 'src/documents.js', 'src/verification.js', 'src/utils.js',
-  'modules/index.js', 'migrations/README.md',
+  'public/index.html', 'public/login.html', 'public/dashboard.html', 'public/verification.html', 'public/_headers',
+  'public/assets/styles.css', 'public/assets/common.js', 'public/assets/dashboard.js', 'public/assets/verification.js', 'public/assets/favicon.svg',
+  'src/index.js', 'src/routes.js', 'src/router.js', 'src/errors.js', 'src/validation.js', 'src/cors.js', 'src/health.js',
+  'src/auth.js', 'src/documents.js', 'src/verification.js', 'src/utils.js',
+  'modules/index.js', 'migrations/README.md', 'tests/backend.test.js',
   'docs/ARSITEKTUR.md', 'docs/INSTALASI_LOKAL.md', 'docs/DEPLOYMENT.md'
 ];
 const ABAIKAN = new Set(['node_modules', '.git', '.wrangler']);
@@ -88,11 +90,12 @@ try {
   else { bad('wrangler.jsonc: name atau main tidak valid.'); }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(w.compatibility_date || '')) { bad('wrangler.jsonc: compatibility_date harus berformat yyyy-MM-dd.'); }
   const db = (w.d1_databases || []).find((d) => d.binding === 'DB');
-  const r2 = (w.r2_buckets || []).find((d) => d.binding === 'DOKUMEN');
+  const r2 = (w.r2_buckets || []).find((d) => d.binding === 'BUCKET');
   if (!db) { bad('Binding D1 "DB" tidak ada.'); }
   else if (String(db.database_id).startsWith('GANTI_')) { warn('database_id D1 masih teks pengganti. Isi sebelum deploy (docs/DEPLOYMENT.md).'); }
   else { ok('database_id D1 sudah diisi.'); }
-  if (!r2) { bad('Binding R2 "DOKUMEN" tidak ada.'); } else { ok('Binding R2 "DOKUMEN" ada (bucket: ' + r2.bucket_name + ').'); }
+  if (!r2) { bad('Binding R2 "BUCKET" tidak ada.'); } else { ok('Binding R2 "BUCKET" ada (bucket: ' + r2.bucket_name + ').'); }
+  if (w.vars && String(w.vars.CORS_ORIGINS || '').includes('*')) { bad('CORS_ORIGINS tidak boleh memuat "*".'); }
 } catch (e) {
   bad('wrangler.jsonc tidak dapat dibaca: ' + e.message);
 }
@@ -113,6 +116,36 @@ for (const b of berkas) {
   }
 }
 if (temuan.length) { bad('Dugaan rahasia tertulis di: ' + temuan.join('; ')); } else { ok('Tidak ada pola rahasia yang dikenal di berkas teks.'); }
+
+// 6. Frontend: tautan lokal, id elemen yang dipakai skrip, dan kepatuhan CSP (tanpa skrip atau gaya inline)
+const halamanHtml = berkas.filter((b) => extname(b) === '.html' && relative(akar, b).startsWith('public'));
+const masalahFrontend = [];
+function adaBerkasPublik(jalur) {
+  const bersih = jalur.split('#')[0].split('?')[0];
+  if (bersih === '/' || bersih === '') { return existsSync(join(akar, 'public/index.html')); }
+  return existsSync(join(akar, 'public' + bersih)) || existsSync(join(akar, 'public' + bersih + '.html'));
+}
+for (const h of halamanHtml) {
+  const isi = readFileSync(h, 'utf8');
+  const nama = relative(akar, h);
+  for (const m of isi.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+    if (m[1].startsWith('//') || m[1].startsWith('/api/')) { continue; }
+    if (!adaBerkasPublik(m[1])) { masalahFrontend.push(nama + ': tautan ' + m[1] + ' tidak menuju berkas yang ada'); }
+  }
+  if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(isi)) { masalahFrontend.push(nama + ': ada <script> inline (melanggar CSP)'); }
+  if (/<style[\s>]/i.test(isi) || /\sstyle="/i.test(isi)) { masalahFrontend.push(nama + ': ada gaya inline (melanggar CSP)'); }
+  if (/\son[a-z]+\s*=\s*["']/i.test(isi)) { masalahFrontend.push(nama + ': ada atribut event inline (melanggar CSP)'); }
+  const idHalaman = new Set([...isi.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const s of isi.matchAll(/<script[^>]*\ssrc="\/assets\/([^"]+)"/g)) {
+    if (s[1] === 'common.js') { continue; }
+    const js = readFileSync(join(akar, 'public/assets', s[1]), 'utf8');
+    // id dibaca lewat getElementById('x') langsung atau lewat fungsi bantu isi('x', ...) di dashboard.js
+    for (const g of js.matchAll(/(?:getElementById|isi)\('([^']+)'/g)) {
+      if (!idHalaman.has(g[1])) { masalahFrontend.push(nama + ': ' + s[1] + ' memakai id "' + g[1] + '" yang tidak ada di halaman'); }
+    }
+  }
+}
+if (masalahFrontend.length) { masalahFrontend.forEach((m) => bad('Frontend: ' + m)); } else { ok('Frontend: ' + halamanHtml.length + ' halaman, tautan lokal, id skrip, dan aturan CSP sesuai.'); }
 
 console.log('\nRINGKASAN: ' + jumlahGalat + ' galat, ' + jumlahPeringatan + ' peringatan.');
 process.exit(jumlahGalat ? 1 : 0);
