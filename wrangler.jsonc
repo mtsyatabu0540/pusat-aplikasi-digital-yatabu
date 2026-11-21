@@ -30,7 +30,7 @@
   // Penyimpanan PDF. Bucket TIDAK boleh dibuka publik. Akses hanya lewat Worker.
   "r2_buckets": [
     {
-      "binding": "DOKUMEN",
+      "binding": "BUCKET",
       "bucket_name": "yatabu-dokumen"
     }
   ],
@@ -38,7 +38,11 @@
   // Variabel publik (bukan rahasia). Rahasia diatur lewat dashboard atau .dev.vars, jangan di sini.
   "vars": {
     // Dipakai Tahap 6 untuk memvalidasi token Cloudflare Access.
-    "TEAM_DOMAIN": "mts-ytb-digital.cloudflareaccess.com"
+    "TEAM_DOMAIN": "mts-ytb-digital.cloudflareaccess.com",
+
+    // Origin lain yang boleh memanggil API, dipisah koma (contoh "https://contoh.id").
+    // Kosong = hanya same-origin. Tanda "*" tidak pernah diterima.
+    "CORS_ORIGINS": ""
   },
 
   "observability": {
