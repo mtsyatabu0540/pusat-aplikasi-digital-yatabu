@@ -15,7 +15,7 @@
   ----------------------------------- -----------------------------------
   Nama proyek                         Sistem Digital Terpadu MTs Yatabu
 
-  Nama repository                     `mts-yatabu-digital`
+  Nama repository                     `pusat-aplikasi-digital-yatabu`
 
   Visibilitas repository              Private
 
@@ -109,7 +109,7 @@ fondasi autentikasi, database, penyimpanan, dan pola API stabil.
 Struktur sasaran yang telah direncanakan:
 
 ``` text
-mts-yatabu-digital/
+pusat-aplikasi-digital-yatabu/
 ├── public/
 │   ├── index.html
 │   ├── login.html
