@@ -15,7 +15,7 @@ Fondasi proyek (Tahap 3). Kerangka berjalan, tetapi fitur belum diisi:
 | Halaman beranda, login, dashboard dasar, dan verifikasi publik | Selesai (tampilan). Isinya menyusul bertahap |
 | Autentikasi admin | Belum (Tahap 6). Sementara ditutup |
 | API admin surat dan dokumen | Belum (Tahap 4) |
-| Database D1 | Belum (Tahap 5) |
+| Database D1 (5 tabel, indeks, aturan di database) dan penyimpanan R2 (kode, migrasi, uji) | Selesai (Tahap 5). Migrasi dijalankan pemilik: `docs/DATABASE_R2.md` |
 | Verifikasi publik | Belum (Tahap 9). Sementara tidak pernah menjawab VALID |
 
 Sistem Apps Script lama tetap berjalan, dan QR yang sudah terbit tetap mengarah ke sana sampai migrasi disetujui.
@@ -36,7 +36,7 @@ pusat-aplikasi-digital-yatabu/
 ├── src/                 Kode Worker (index, auth, documents, verification, utils)
 ├── modules/             Modul tambahan: tte, administrasi, sdm, akademik
 ├── migrations/          Migrasi skema D1
-├── tests/               Uji backend
+├── tests/               Uji backend, data, dan penyimpanan
 ├── docs/                Dokumentasi
 ├── scripts/             Alat bantu pengembangan
 ├── wrangler.jsonc       Konfigurasi Cloudflare
@@ -47,6 +47,8 @@ pusat-aplikasi-digital-yatabu/
 ## Dokumentasi
 
 - `docs/ARSITEKTUR.md`: alur permintaan, binding, kontrak API, CORS, validasi, cara menambah modul.
+- `docs/DATABASE_R2.md`: model data, rancangan R2, panduan dashboard, dan pengujian.
+- `docs/BACKUP.md`: backup dan pemulihan D1 dan R2.
 - `docs/INSTALASI_LOKAL.md`: menjalankan di komputer sendiri (opsional).
 - `docs/DEPLOYMENT.md`: membuat D1 dan R2, menghubungkan GitHub, dan uji hasil deploy.
 
@@ -55,7 +57,8 @@ pusat-aplikasi-digital-yatabu/
 | Perintah | Fungsi |
 |---|---|
 | `npm install` | Memasang dependensi (hanya Wrangler) |
-| `npm test` | Menjalankan uji backend |
+| `npm test` | Menjalankan seluruh uji (uji database butuh Node.js 22.13 atau lebih baru) |
+| `npm run uji:lokal` | Skenario terpadu D1 dan R2 pada simulasi Wrangler |
 | `npm run periksa` | Memeriksa berkas wajib, sintaks, konfigurasi, pola rahasia, dan aturan frontend |
 | `npm run dev` | Menjalankan lokal di `http://localhost:8787` |
 | `npm run deploy` | Men-deploy ke Cloudflare |

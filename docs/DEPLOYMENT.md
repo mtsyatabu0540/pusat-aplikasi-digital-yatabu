@@ -56,9 +56,15 @@ Buka juga `/`, `/login`, `/dashboard`, dan `/verification`. Semuanya harus tampi
 
 Rahasia (misalnya kunci tanda tangan baris pada Tahap 7) diatur di dashboard: Worker, **Settings**, **Variables and Secrets**, tambahkan dengan tipe **Secret**. Jangan menulis rahasia di `wrangler.jsonc`, kode, atau dokumen apa pun di repo. Variabel publik non-rahasia boleh di bagian `vars` di `wrangler.jsonc`. `CORS_ORIGINS` kosong berarti hanya same-origin dan sebaiknya dibiarkan kosong sampai ada situs lain yang memang perlu memanggil API. Isi hanya dengan origin lengkap (contoh `https://contoh.id`), tidak pernah `*`.
 
-## 7. Migrasi database
+## 7. Migrasi database dan R2
 
-Belum ada migrasi (dibuat pada Tahap 5). Setelah ada, jalankan dengan `npm run d1:migrasi:produksi` dari komputer yang sudah `wrangler login`, atau salin SQL-nya ke konsol D1 di dashboard.
+Skema dibuat oleh lima berkas di `migrations/`. **Migrasi tidak berjalan otomatis saat deploy.** Jalankan dari komputer yang sudah `wrangler login`:
+
+```
+npm run d1:migrasi:produksi
+```
+
+Setelah itu `/api/health` harus menampilkan `"skema":{"status":"siap","versi":"1"}`. Selama masih `belum_dimigrasi`, layanan dilaporkan `sebagian`. Panduan lengkap (termasuk cara lewat dashboard, pengaturan bucket R2 yang privat, dan uji pada D1 dan R2 asli) ada di `docs/DATABASE_R2.md`. Backup ada di `docs/BACKUP.md`.
 
 ## 8. Cloudflare Access
 

@@ -1,9 +1,11 @@
-// GET /api/health. Melaporkan status Worker dan setiap binding.
+// GET /api/health. Melaporkan status Worker, setiap binding, dan kesiapan skema database.
 // Binding tidak pernah dianggap tersedia: status "belum_dikonfigurasi" bila tidak ada di konfigurasi,
 // "terhubung" bila lolos pemeriksaan ringan, "galat" bila gagal atau tidak merespons dalam 3 detik.
+// Skema "siap" hanya bila semua tabel wajib ada (migrasi sudah dijalankan).
 // Hasil pemeriksaan disimpan 30 detik agar endpoint publik ini tidak membebani D1 dan R2.
 
 import { jsonResponse, sekarangIso } from './utils.js';
+import { periksaSkema } from './data/db.js';
 
 const BATAS_WAKTU_MS = 3000;
 const MASA_SIMPAN_MS = 30000;
@@ -21,28 +23,39 @@ function denganBatasWaktu(janji, ms) {
 }
 
 export async function periksaBinding(env, ref) {
-  const hasil = {};
+  const binding = {};
   async function cek(nama, ada, uji) {
-    if (!ada) { hasil[nama] = { status: 'belum_dikonfigurasi' }; return; }
+    if (!ada) { binding[nama] = { status: 'belum_dikonfigurasi' }; return; }
     try {
       await denganBatasWaktu(Promise.resolve().then(uji), BATAS_WAKTU_MS);
-      hasil[nama] = { status: 'terhubung' };
+      binding[nama] = { status: 'terhubung' };
     } catch (e) {
       console.error(`[${ref}] Pemeriksaan binding ${nama} gagal: ${e && e.message}`);
-      hasil[nama] = { status: 'galat' };
+      binding[nama] = { status: 'galat' };
     }
   }
   await Promise.all([
     cek('DB', Boolean(env.DB), () => env.DB.prepare('SELECT 1 AS ok').first()),
     cek('BUCKET', Boolean(env.BUCKET), () => env.BUCKET.list({ limit: 1 }))
   ]);
-  return hasil;
+
+  let skema = { status: 'tidak_diperiksa' };
+  if (binding.DB.status === 'terhubung') {
+    try {
+      skema = await denganBatasWaktu(periksaSkema(env.DB), BATAS_WAKTU_MS);
+    } catch (e) {
+      console.error(`[${ref}] Pemeriksaan skema gagal: ${e && e.message}`);
+      skema = { status: 'tidak_diketahui' };
+    }
+  }
+  return { binding, skema };
 }
 
-export function ringkasStatus(binding) {
+export function ringkasStatus(binding, skema) {
   const nilai = Object.values(binding).map((b) => b.status);
   if (nilai.includes('galat')) { return 'galat'; }
   if (nilai.includes('belum_dikonfigurasi')) { return 'sebagian'; }
+  if (skema && skema.status !== 'siap') { return 'sebagian'; }
   return 'ok';
 }
 
@@ -50,10 +63,10 @@ export async function tanganiHealth(konteks) {
   const { env, ref } = konteks;
   const sekarang = Date.now();
   if (!simpanan || sekarang - simpanan.waktu > MASA_SIMPAN_MS) {
-    simpanan = { waktu: sekarang, binding: await periksaBinding(env, ref) };
+    simpanan = { waktu: sekarang, ...(await periksaBinding(env, ref)) };
   }
-  const status = ringkasStatus(simpanan.binding);
-  const data = { layanan: NAMA_LAYANAN, status, waktuServer: sekarangIso(), binding: simpanan.binding };
+  const status = ringkasStatus(simpanan.binding, simpanan.skema);
+  const data = { layanan: NAMA_LAYANAN, status, waktuServer: sekarangIso(), binding: simpanan.binding, skema: simpanan.skema };
   if (status === 'galat') {
     return jsonResponse(
       { ok: false, kode: 'BINDING_GALAT', pesan: 'Salah satu layanan (D1 atau R2) tidak merespons.', ref, data },

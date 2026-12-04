@@ -30,7 +30,9 @@ Satu Worker Cloudflare menyajikan berkas statis dari `public/` dan menjalankan A
 | `src/verification.js` | Verifikasi publik | Tahap 9 |
 | `modules/index.js` | Daftar modul | Tahap 3 (selesai) |
 | `modules/<nama>/` | Modul tambahan (tte, administrasi, sdm, akademik) | Tahap 7 dan 12 |
-| `migrations/` | Skema D1 | Tahap 5 |
+| `src/storage.js` | Layanan R2: validasi PDF, kunci objek acak, simpan, ambil, periksa | Tahap 5 (selesai) |
+| `src/data/` | Lapisan data D1: `db`, `ids`, `audit`, `users`, `settings`, `documents`, `berkas` | Tahap 5 (selesai) |
+| `migrations/` | Skema D1 (5 berkas SQL) | Tahap 5 (selesai) |
 | `tests/` | Uji backend (`npm test`) | Tahap 3 dan seterusnya |
 | `scripts/` | Alat bantu pengembangan | Sesuai kebutuhan |
 
@@ -73,6 +75,19 @@ Kode galat:
 | `BELUM_DIIMPLEMENTASIKAN` | 501 | Fitur dikerjakan di tahap berikutnya |
 | `BINDING_GALAT` | 503 | D1 atau R2 tidak merespons |
 | `GALAT_INTERNAL` | 500 | Kesalahan tak terduga. Hanya kode rujukan yang diberikan |
+
+Kode galat data dan penyimpanan (Tahap 5):
+
+| Kode | HTTP | Arti |
+|---|---|---|
+| `DB_BELUM_DIKONFIGURASI`, `BUCKET_BELUM_DIKONFIGURASI` | 503 | Binding D1 atau R2 belum dikonfigurasi |
+| `DOKUMEN_TIDAK_DITEMUKAN`, `VERSI_TIDAK_DITEMUKAN`, `PENGGUNA_TIDAK_DITEMUKAN`, `SETELAN_TIDAK_DITEMUKAN`, `BERKAS_TIDAK_DITEMUKAN` | 404 | Data atau berkas tidak ada |
+| `NOMOR_SURAT_SUDAH_ADA`, `EMAIL_SUDAH_ADA`, `REVISI_SEDANG_BERJALAN`, `STATUS_TIDAK_SESUAI`, `TIDAK_ADA_DRAF`, `BERKAS_BELUM_LENGKAP`, `ADMIN_TERAKHIR`, `DRAF_BERUBAH` | 409 | Konflik dengan keadaan data saat ini |
+| `ATURAN_DILANGGAR` | 409 | Aturan database menolak perubahan (pesan aman dari trigger) |
+| `DATA_TIDAK_VALID`, `DATA_TIDAK_LENGKAP` | 422 | Data melanggar aturan database |
+| `JENIS_BERKAS_TIDAK_DIDUKUNG` | 415 | Tipe konten bukan PDF |
+| `BERKAS_TERLALU_BESAR` | 413 | Melebihi batas ukuran |
+| `BERKAS_KOSONG`, `BUKAN_PDF`, `HASH_TIDAK_VALID`, `HASH_BERKAS_TIDAK_COCOK` | 422 | Berkas atau hash tidak sah |
 
 ## CORS
 

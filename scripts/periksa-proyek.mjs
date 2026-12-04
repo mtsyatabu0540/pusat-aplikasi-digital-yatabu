@@ -14,6 +14,13 @@ const BERKAS_WAJIB = [
   'src/index.js', 'src/routes.js', 'src/router.js', 'src/errors.js', 'src/validation.js', 'src/cors.js', 'src/health.js',
   'src/auth.js', 'src/documents.js', 'src/verification.js', 'src/utils.js',
   'modules/index.js', 'migrations/README.md', 'tests/backend.test.js',
+  'src/storage.js', 'src/data/db.js', 'src/data/ids.js', 'src/data/audit.js', 'src/data/users.js', 'src/data/settings.js',
+  'src/data/documents.js', 'src/data/berkas.js',
+  'migrations/0001_inti.sql', 'migrations/0002_pengaturan_awal.sql', 'migrations/0003_pemicu_inti.sql',
+  'migrations/0100_dokumen.sql', 'migrations/0101_pemicu_dokumen.sql',
+  'tests/data.test.js', 'tests/penyimpanan.test.js', 'tests/skenario.js', 'tests/skenario.test.js', 'tests/cadangan.test.js',
+  'tests/helpers/d1-sqlite.js', 'tests/helpers/r2-palsu.js', 'tests/helpers/pdf-uji.js',
+  'scripts/uji-lokal.mjs', 'scripts/verifikasi-cadangan.mjs', 'docs/DATABASE_R2.md', 'docs/BACKUP.md',
   'docs/ARSITEKTUR.md', 'docs/INSTALASI_LOKAL.md', 'docs/DEPLOYMENT.md'
 ];
 const ABAIKAN = new Set(['node_modules', '.git', '.wrangler']);
@@ -146,6 +153,21 @@ for (const h of halamanHtml) {
   }
 }
 if (masalahFrontend.length) { masalahFrontend.forEach((m) => bad('Frontend: ' + m)); } else { ok('Frontend: ' + halamanHtml.length + ' halaman, tautan lokal, id skrip, dan aturan CSP sesuai.'); }
+
+// 7. Migrasi D1: penamaan berurutan, tanpa BLOB (PDF tidak boleh disimpan di D1), dan peringatan untuk perintah merusak
+const berkasMigrasi = berkas.filter((b) => relative(akar, b).startsWith('migrations') && extname(b) === '.sql').map((b) => basename(b)).sort();
+const masalahMigrasi = [];
+let nomorSebelumnya = -1;
+for (const nama of berkasMigrasi) {
+  const m = /^(\d{4})_[a-z0-9_]+\.sql$/.exec(nama);
+  if (!m) { masalahMigrasi.push(nama + ': nama harus berformat NNNN_deskripsi.sql'); continue; }
+  if (Number(m[1]) <= nomorSebelumnya) { masalahMigrasi.push(nama + ': nomor tidak naik atau dipakai ganda'); }
+  nomorSebelumnya = Number(m[1]);
+  const isi = readFileSync(join(akar, 'migrations', nama), 'utf8').replace(/--.*$/gm, '');
+  if (/\bBLOB\b/i.test(isi)) { masalahMigrasi.push(nama + ': memuat kolom BLOB (PDF tidak boleh disimpan di D1)'); }
+  if (/\bDROP\s+TABLE\b/i.test(isi)) { warn('Migrasi ' + nama + ' memuat DROP TABLE. Pastikan sudah ada backup (docs/BACKUP.md).'); }
+}
+if (masalahMigrasi.length) { masalahMigrasi.forEach((m) => bad('Migrasi: ' + m)); } else { ok('Migrasi: ' + berkasMigrasi.length + ' berkas berurutan, tanpa kolom BLOB.'); }
 
 console.log('\nRINGKASAN: ' + jumlahGalat + ' galat, ' + jumlahPeringatan + ' peringatan.');
 process.exit(jumlahGalat ? 1 : 0);

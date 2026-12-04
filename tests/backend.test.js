@@ -14,10 +14,20 @@ import { GalatAplikasi } from '../src/errors.js';
 const ctx = { waitUntil() {} };
 const ASSETS = { fetch: async (req) => new Response('aset:' + new URL(req.url).pathname) };
 
+const TABEL = ['users', 'documents', 'document_versions', 'audit_logs', 'settings'];
+function dbTiruan({ tabel = TABEL, gagal = false, hitung = null } = {}) {
+  return {
+    prepare: () => ({
+      first: async () => { if (gagal) { throw new Error('rahasia internal D1'); } if (hitung) { hitung.n++; } return { ok: 1, value: '1' }; },
+      bind: () => ({ all: async () => ({ results: tabel.map((name) => ({ name })) }), first: async () => ({ value: '1' }) })
+    })
+  };
+}
+
 function envSehat(tambahan = {}) {
   return {
     ASSETS,
-    DB: { prepare: () => ({ first: async () => ({ ok: 1 }) }) },
+    DB: dbTiruan(),
     BUCKET: { list: async () => ({ objects: [] }) },
     ...tambahan
   };
@@ -186,6 +196,7 @@ test('health: semua binding terhubung memberi 200 dan status ok', async () => {
   assert.equal(r.json.ok, true);
   assert.equal(r.json.data.status, 'ok');
   assert.deepEqual(r.json.data.binding, { DB: { status: 'terhubung' }, BUCKET: { status: 'terhubung' } });
+  assert.deepEqual(r.json.data.skema, { status: 'siap', versi: '1' });
   assert.match(r.json.data.waktuServer, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$/);
   assert.equal(r.json.data.layanan, 'Pusat Aplikasi Digital MTs Yatabu');
 });
@@ -199,7 +210,7 @@ test('health: binding yang belum dikonfigurasi tidak dianggap tersedia', async (
 });
 
 test('health: binding yang gagal memberi 503 tanpa membocorkan pesan galat', async () => {
-  const env = envSehat({ DB: { prepare: () => ({ first: async () => { throw new Error('rahasia internal D1'); } }) } });
+  const env = envSehat({ DB: dbTiruan({ gagal: true }) });
   const r = await panggil('GET', '/api/health', { env });
   assert.equal(r.status, 503);
   assert.equal(r.json.ok, false);
@@ -210,11 +221,14 @@ test('health: binding yang gagal memberi 503 tanpa membocorkan pesan galat', asy
 });
 
 test('health: hasil disimpan sebentar sehingga D1 tidak dipanggil berulang', async () => {
-  let hitung = 0;
-  const env = envSehat({ DB: { prepare: () => ({ first: async () => { hitung++; return { ok: 1 }; } }) } });
+  const hitung = { n: 0 };
+  const env = envSehat({ DB: dbTiruan({ hitung }) });
   kosongkanSimpanan();
-  for (let i = 0; i < 3; i++) { await worker.fetch(new Request('http://x/api/health'), env, ctx); }
-  assert.equal(hitung, 1);
+  await worker.fetch(new Request('http://x/api/health'), env, ctx);
+  const setelahPertama = hitung.n;
+  assert.ok(setelahPertama >= 1, 'pemeriksaan pertama memanggil D1');
+  for (let i = 0; i < 4; i++) { await worker.fetch(new Request('http://x/api/health'), env, ctx); }
+  assert.equal(hitung.n, setelahPertama, 'permintaan berikutnya dalam 30 detik memakai hasil simpanan');
 });
 
 // ---------- Integrasi ----------
@@ -271,4 +285,18 @@ test('modul: rute modul dilayani, parameter terbaca, dan aturan awalan ditegakka
   assert.throws(() => bangunRouter([{ nama: 'uji', rute: [{ metode: 'GET', pola: '/api/lain/x', tangani: handlerTiruan('x') }] }]), /harus diawali/);
   assert.throws(() => bangunRouter([{ nama: 'health', rute: [{ metode: 'GET', pola: '/api/health/x', tangani: handlerTiruan('x') }, { metode: 'GET', pola: '/api/health/x', tangani: handlerTiruan('y') }] }]), /bertabrakan/);
   assert.throws(() => bangunRouter([{ nama: 'api', rute: [{ metode: 'GET', pola: '/api/health', tangani: handlerTiruan('x') }] }]), /harus diawali/);
+});
+
+test('health: database terhubung tetapi migrasi belum dijalankan dilaporkan sebagai belum dimigrasi', async () => {
+  const env = envSehat({ DB: dbTiruan({ tabel: ['users'] }) });
+  const r = await panggil('GET', '/api/health', { env });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.data.binding.DB.status, 'terhubung');
+  assert.deepEqual(r.json.data.skema, { status: 'belum_dimigrasi' });
+  assert.equal(r.json.data.status, 'sebagian', 'layanan tidak dianggap siap sebelum skema ada');
+});
+
+test('health: tanpa DB, skema tidak diperiksa dan tidak dianggap siap', async () => {
+  const r = await panggil('GET', '/api/health', { env: { ASSETS } });
+  assert.deepEqual(r.json.data.skema, { status: 'tidak_diperiksa' });
 });

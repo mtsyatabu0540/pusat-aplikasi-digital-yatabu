@@ -31,10 +31,16 @@ Pengembangan lokal tidak wajib. Produksi dapat dikelola dari GitHub lewat browse
 
    Peringatan tentang `database_id` yang masih teks pengganti wajar sebelum database D1 dibuat.
 
-4. Jalankan uji backend:
+4. Jalankan seluruh uji:
 
    ```
    npm test
+   ```
+
+   Uji yang memakai database membutuhkan Node.js 22.13 atau lebih baru (memakai `node:sqlite`). Pada Node yang lebih lama, uji itu dilewati dan ditandai. Untuk menjalankan skenario D1 dan R2 pada simulasi Wrangler (setelah `npm install`):
+
+   ```
+   npm run uji:lokal
    ```
 
 5. Jalankan lokal:
