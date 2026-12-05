@@ -1,508 +1,340 @@
-# PROJECT_CONTEXT.md
+# PROJECT_CONTEXT: Pusat Aplikasi Digital MTs Yatabu
 
-## Pedoman Utama Proyek Digital MTs Yatabu
+Dokumen panduan untuk melanjutkan proyek di chat baru. Ditulis pada 26-11-2026, saat **Tahap 5 sedang berjalan dan checklist keberhasilannya belum dikonfirmasi pemilik**.
 
-> Dokumen ini menjadi sumber konteks utama ketika proyek dilanjutkan di
-> chat Claude/ChatGPT yang baru. Perbarui bagian **Status dan Progres**
-> setiap kali satu tahap selesai atau ada keputusan teknis yang berubah.
+> **Untuk Claude di chat baru:** baca seluruh dokumen ini sebelum menjawab. Jangan menganggap sesuatu sudah selesai kecuali tertulis "terkonfirmasi pemilik" di bagian 5. Mulailah dengan meminta pemilik menyebutkan hasil langkah terakhir (bagian 6), lalu ikuti aturan di bagian 8. Dokumen ini tidak memuat rahasia dan tidak boleh diisi rahasia.
 
-------------------------------------------------------------------------
+---
 
-## 1. Identitas Proyek
+## 1. Identitas proyek
 
-  -----------------------------------------------------------------------
-  Elemen                              Keterangan
-  ----------------------------------- -----------------------------------
-  Nama proyek                         Sistem Digital Terpadu MTs Yatabu
+| | |
+|---|---|
+| Nama | **Pusat Aplikasi Digital MTs Yatabu** |
+| Lembaga | MTs Yatabu (madrasah) |
+| Bahasa | Indonesia (antarmuka, dokumen, komentar kode, pesan galat) |
+| Zona waktu | Asia/Jakarta (WIB, UTC+7, tanpa waktu musim panas) |
+| Tujuan awal | Memindahkan **Sistem Verifikasi Dokumen Digital** (QR Code pada surat resmi) dari Google Apps Script ke Cloudflare **tanpa kehilangan fitur, data, dan QR yang sudah terbit**. Setelah itu portal dikembangkan ke modul administrasi, SDM, dan akademik |
+| Batas klaim | Sistem ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. **Bukan** tanda tangan elektronik tersertifikasi (PSrE) dan tidak boleh diklaim demikian |
+| Pemilik proyek | Pemilik tunggal yang mengerjakan lewat browser. Pengembang AI: Claude di claude.ai |
 
-  Nama repository                     `pusat-aplikasi-digital-yatabu`
+### Alamat dan sumber daya (bukan rahasia)
 
-  Visibilitas repository              Private
+| Sumber daya | Nilai |
+|---|---|
+| Alamat produksi | `https://digital.mtsyatabu.workers.dev` (Worker `digital`, subdomain akun workers.dev `mtsyatabu`) |
+| Repo GitHub | `github.com/mtsyatabu0540/pusat-aplikasi-digital-yatabu`, branch `main`, **Private**. Pemilik pernah menyebut nama `mts-yatabu-digital`. Kode tidak bergantung pada nama repo (hanya URL clone di dokumen). Konfirmasi bila perlu |
+| Cloudflare Access (team domain) | `mts-ytb-digital.cloudflareaccess.com` |
+| Login admin sementara | One-time PIN (kode lewat email). Login Google di Access gagal dengan pesan "User email was not returned", dicoba lagi nanti |
+| D1 | database `yatabu-db` (binding `DB`) |
+| R2 | bucket `yatabu-dokumen` (binding `BUCKET`), privat |
+| Sistem lama (Apps Script) | Masih berjalan. 14 surat sungguhan sudah memiliki QR. Alamat verifikasi lama: `https://script.google.com/macros/s/AKfycbx_V6t5p3UWFfmcsKk7A88E4JaPcUE3mnYCyGTTDD1Zlt4N3A2rZupL_GOTAX5huNNVJw/exec` (sudah tercetak di QR, bukan rahasia). Pola QR lama: alamat itu + `?id=YTB-XXXX-XXXX-XXXX` |
 
-  Pengembang berbantuan AI            Claude.ai Free melalui browser
+`database_id` D1 **tidak** dicatat di sini. Nilainya ada di `wrangler.jsonc` milik pemilik.
 
-  Pengelolaan kode                    GitHub melalui GitHub Web
+### Lingkungan kerja dan batasannya
 
-  Platform aplikasi                   Cloudflare Workers
+- Claude bekerja lewat **claude.ai (paket Free) di browser**, bukan Claude Code. Claude **tidak punya akses terminal ke komputer pemilik** dan **tidak bisa commit atau push ke GitHub**. Semua berkas diberikan sebagai teks atau zip, lalu pemilik memasukkannya lewat browser GitHub.
+- Repo Private **tidak dapat dibaca Claude** (akses otomatis ke github.com ditolak). Pemilik harus mengunggah berkas yang relevan, atau menghubungkan GitHub ke Claude bila tersedia.
+- Pemilik memakai **Windows** (perintah dijalankan di Command Prompt) dan dashboard Cloudflare.
+- Sandbox Claude (tempat Claude menjalankan uji) **tidak punya jaringan** dan dapat **di-reset di tengah pekerjaan**. Yang bertahan hanya berkas keluaran. Jangan mengandalkan folder kerja lama.
+- Layanan harus **gratis**. Tanyakan lebih dulu sebelum menyarankan layanan berbayar (domain sendiri, paket Cloudflare berbayar, dan sebagainya).
 
-  Database                            Cloudflare D1
+---
 
-  Penyimpanan berkas                  Cloudflare R2
+## 2. Teknologi
 
-  Bahasa utama                        JavaScript, HTML, CSS, SQL
+Cloudflare Workers (backend), Workers Static Assets (frontend statis), D1 (metadata), R2 (PDF), Cloudflare Access (login petugas, Tahap 6), Wrangler 4, JavaScript modules (tanpa framework, tanpa build), HTML, CSS. Dependensi npm hanya `wrangler`. Node.js 20+ untuk pengembangan; uji yang memakai database butuh Node.js 22.13+ (`node:sqlite`).
 
-  Sasaran                             Membangun sistem digital madrasah
-                                      secara bertahap, hemat biaya, aman,
-                                      dan mudah dipelihara
+Keputusan platform yang sudah diambil: **Workers**, bukan Cloudflare Pages (alamat `pages.dev` tidak dipakai). Alamat `workers.dev` dipakai sementara. Domain sendiri (berbayar) dianjurkan untuk jangka panjang tetapi belum diputuskan.
 
-  Tahap aktif                         **Tahap 5 --- Membuat database D1
-                                      dan penyimpanan R2**
-  -----------------------------------------------------------------------
+---
 
-### Tujuan utama
+## 3. Struktur folder (kondisi saat ini)
 
-Membangun aplikasi web terpadu untuk mendukung administrasi dan layanan
-digital MTs Yatabu. Pengerjaan dilakukan bertahap dengan memprioritaskan
-fondasi teknis yang aman, kemudian migrasi sistem TTE/QR yang sudah ada,
-dan selanjutnya pengembangan modul madrasah lainnya.
-
-### Prinsip arsitektur
-
--   **GitHub Private** menjadi tempat penyimpanan kode sumber dan
-    riwayat perubahan.
--   **Cloudflare Workers** menjalankan backend/API dan dapat melayani
-    aplikasi web.
--   **Cloudflare D1** menyimpan data terstruktur seperti pengguna,
-    dokumen, status, dan log aktivitas.
--   **Cloudflare R2** menyimpan berkas seperti PDF. Berkas privat tidak
-    boleh dibuka langsung tanpa pemeriksaan otorisasi.
--   **Cloudflare Access** digunakan untuk membatasi akses area admin,
-    dengan Google sebagai metode identitas jika konfigurasi akun
-    mendukungnya.
--   Frontend menggunakan HTML, CSS, dan JavaScript; backend menggunakan
-    Cloudflare Workers.
--   GitHub bukan server aplikasi dan bukan database.
-
-------------------------------------------------------------------------
-
-## 2. Ruang Lingkup dan Fitur
-
-### A. Sistem TTE QR dan verifikasi dokumen
-
-Sistem awal yang akan dilanjutkan/migrasikan berasal dari Google Apps
-Script.
-
-Fitur yang direncanakan: 1. Login dan pembatasan akses admin/operator.
-2. Dashboard pengelolaan dokumen. 3. Unggah dokumen PDF. 4. Pembuatan
-kode/QR verifikasi unik. 5. Penempatan QR di dalam PDF dan/atau
-penyediaan QR terpisah, sesuai kebutuhan dokumen. 6. Halaman verifikasi
-publik yang menampilkan status dokumen. 7. Informasi dokumen, misalnya
-nomor dokumen, judul, tanggal, dan status. 8. Pengelolaan status
-dokumen: aktif, dicabut, atau digantikan. 9. Penyimpanan metadata di D1
-dan berkas PDF di R2. 10. Pencatatan aktivitas penting ke audit log.
-
-**Catatan penting:** sistem QR ini merupakan mekanisme identifikasi dan
-verifikasi dokumen berdasarkan data sistem. Sistem ini **bukan TTE
-tersertifikasi PSrE** dan tidak boleh dipromosikan sebagai tanda tangan
-elektronik tersertifikasi atau dianggap otomatis membuktikan identitas
-penandatangan maupun keabsahan hukum tanda tangan.
-
-### B. Portal digital madrasah
-
-Modul yang direncanakan setelah fondasi dan migrasi sistem TTE QR
-stabil:
-
--   **Administrasi:** pengelolaan surat/dokumen dan layanan
-    administrasi.
--   **SDM:** data guru dan tenaga kependidikan.
--   **Akademik:** data siswa dan layanan akademik yang disepakati.
--   **Dashboard manajemen:** ringkasan informasi dan aktivitas madrasah.
--   **TTE/Verifikasi:** pengelolaan dan pemeriksaan dokumen.
-
-Modul dibuat bertahap. Jangan membangun semua modul sekaligus sebelum
-fondasi autentikasi, database, penyimpanan, dan pola API stabil.
-
-------------------------------------------------------------------------
-
-## 3. Struktur Folder Proyek
-
-Struktur sasaran yang telah direncanakan:
-
-``` text
+```
 pusat-aplikasi-digital-yatabu/
-├── public/
-│   ├── index.html
-│   ├── login.html
-│   ├── dashboard.html
-│   ├── verification.html
-│   └── assets/
-│       ├── css/
-│       ├── js/
-│       └── images/
-├── src/
-│   ├── index.js
-│   ├── auth.js
-│   ├── documents.js
-│   ├── verification.js
-│   └── utils.js
-├── migrations/
-│   └── 0001_initial_schema.sql
-├── modules/
-│   ├── tte/
-│   ├── administrasi/
-│   ├── sdm/
-│   └── akademik/
-├── docs/
-│   └── PROJECT_CONTEXT.md
+├── PROJECT_CONTEXT.md        dokumen ini
+├── README.md                 ringkasan, status, perintah
+├── package.json              skrip npm, dependensi (wrangler)
+├── wrangler.jsonc            konfigurasi Worker, assets, D1 (DB), R2 (BUCKET), vars
+├── .gitignore                melindungi rahasia dan data madrasah (*.pdf, *.csv, *.xlsx, cadangan/)
+├── public/                   frontend statis (dilayani langsung oleh Cloudflare)
+│   ├── _headers              header keamanan + CSP ketat (tanpa skrip/gaya inline)
+│   ├── index.html            beranda
+│   ├── login.html            halaman masuk petugas (kerangka)
+│   ├── dashboard.html        dashboard dasar (status layanan dari /api/health)
+│   ├── verification.html     halaman verifikasi publik (gagal tertutup di klien)
+│   └── assets/               styles.css, common.js, dashboard.js, verification.js, favicon.svg
+├── src/                      kode Worker
+│   ├── index.js              titik masuk: preflight CORS, router, penanganan galat, header keamanan
+│   ├── routes.js             pendaftaran semua rute (inti + modul)
+│   ├── router.js             router: :param, wildcard, 404/405, deteksi rute bertabrakan
+│   ├── errors.js             GalatAplikasi + penangan galat pusat
+│   ├── validation.js         bacaJson aman, validasi skema, sanitasi teks
+│   ├── cors.js               CORS aman (bawaan same-origin)
+│   ├── health.js             GET /api/health (binding + kesiapan skema)
+│   ├── utils.js              respons JSON standar, kode rujukan, waktu +07:00
+│   ├── auth.js               KERANGKA: wajibLogin selalu menolak (diisi Tahap 6)
+│   ├── documents.js          KERANGKA API admin POST /api/admin (diisi Tahap 4)
+│   ├── verification.js       KERANGKA verifikasi publik, tidak pernah VALID (diisi Tahap 9)
+│   ├── storage.js            layanan R2: validasi PDF, kunci acak, simpan/ambil/periksa/yatim
+│   └── data/                 lapisan data D1 (BUKAN rute HTTP)
+│       ├── db.js             ambilDb, pemetaan galat database, periksaSkema, pelaku
+│       ├── ids.js            UUID baris, ID dokumen DOK-..., kode verifikasi YTB-..., kunci nomor/email
+│       ├── audit.js          pernyataan audit (ikut batch yang sama dengan perubahan)
+│       ├── users.js          pengguna (tidak dihapus, hanya dinonaktifkan)
+│       ├── settings.js       pengaturan + validasi nilai
+│       ├── documents.js      dokumen dan versi: buat draf, ubah, lampirkan berkas, aktifkan, revisi, cabut, batalkan, cari
+│       └── berkas.js         layanan D1 + R2: simpan/ambil/batalkan berkas dokumen
+├── modules/                  modul tambahan (kontrak: modules/index.js)
+│   ├── index.js              daftarModul (kosong)
+│   └── tte/ administrasi/ sdm/ akademik/   hanya README.md (belum dikerjakan)
+├── migrations/               skema D1
+│   ├── README.md
+│   ├── 0001_inti.sql         users, settings, audit_logs
+│   ├── 0002_pengaturan_awal.sql   nilai awal settings (tanpa nama orang)
+│   ├── 0003_pemicu_inti.sql  audit tambah-saja, pengguna tidak dihapus
+│   ├── 0100_dokumen.sql      documents, document_versions, indeks pencarian, indeks parsial
+│   └── 0101_pemicu_dokumen.sql    aturan status/versi/berkas di tingkat database
+├── tests/                    uji (node:test, tanpa dependensi)
+│   ├── backend.test.js       router, validasi, CORS, health, integrasi, modul
+│   ├── data.test.js          lapisan data pada SQLite sungguhan
+│   ├── penyimpanan.test.js   R2 palsu + layanan berkas
+│   ├── skenario.js / skenario.test.js   skenario terpadu D1+R2
+│   ├── cadangan.test.js
+│   └── helpers/              d1-sqlite.js (D1 palsu di atas node:sqlite), r2-palsu.js, pdf-uji.js
 ├── scripts/
-├── wrangler.jsonc
-├── package.json
-├── .gitignore
-└── README.md
+│   ├── periksa-proyek.mjs    berkas wajib, sintaks, wrangler.jsonc, rahasia, frontend/CSP, migrasi
+│   ├── uji-lokal.mjs         skenario D1+R2 pada simulasi Wrangler (getPlatformProxy)
+│   └── verifikasi-cadangan.mjs   cocokkan salinan PDF dengan hash di D1
+└── docs/
+    ├── ARSITEKTUR.md         alur permintaan, kontrak API, kode galat, CORS, validasi, cara menambah modul
+    ├── DATABASE_R2.md        model data, rancangan R2, panduan dashboard, pengujian
+    ├── BACKUP.md             backup dan pemulihan D1 + R2
+    ├── DEPLOYMENT.md         langkah deploy lewat GitHub + Workers Builds
+    ├── INSTALASI_LOKAL.md    menjalankan di komputer sendiri (opsional)
+    └── MIGRATION_PLAN.md     hasil audit sistem Apps Script dan rencana migrasi (revisi 4). Ditaruh pemilik; tidak ada di zip
 ```
 
-Keterangan: - Struktur di atas adalah struktur sasaran, bukan pernyataan
-bahwa semua file/folder sudah dibuat. - Sesuaikan dengan kondisi
-repository yang benar-benar ada. Jangan menghapus atau mengganti file
-yang sudah berfungsi tanpa memeriksa isinya. - Simpan dokumen ini di
-root repository sebagai `PROJECT_CONTEXT.md` atau di
-`docs/PROJECT_CONTEXT.md`. Pilih satu lokasi utama dan gunakan secara
-konsisten. Jika file ini disimpan di root, ubah contoh struktur di atas
-sesuai lokasi aktual.
-
-------------------------------------------------------------------------
-
-## 4. Status dan Progres Pengerjaan
-
-### Tahap-tahap proyek
-
-  -----------------------------------------------------------------------
-  Tahap                   Pekerjaan               Status
-  ----------------------- ----------------------- -----------------------
-  1                       Menetapkan identitas    Sudah ditetapkan
-                          proyek, tujuan, dan     
-                          arsitektur              
-
-  2                       Audit kode lama Google  Direncanakan/harus
-                          Apps Script dan         dikonfirmasi
-                          pemetaan migrasi        berdasarkan hasil audit
-                                                  aktual
-
-  3                       Menyiapkan struktur     Struktur sasaran telah
-                          repository GitHub       dirancang; keberadaan
-                                                  file aktual perlu dicek
-
-  4                       Menyiapkan fondasi      Tahap sebelumnya;
-                          Cloudflare Workers,     verifikasi hasil aktual
-                          konfigurasi proyek, dan sebelum melanjutkan
-                          API dasar               
-
-  **5**                   **Membuat database      **TAHAP AKTIF
-                          Cloudflare D1 dan       SEKARANG**
-                          penyimpanan Cloudflare  
-                          R2**                    
-
-  6                       Menyiapkan autentikasi  Belum dimulai/menunggu
-                          admin dengan Cloudflare tahap 5
-                          Access dan peran        
-                          pengguna                
-
-  7                       Migrasi fitur inti TTE  Belum dimulai
-                          QR dari Google Apps     
-                          Script                  
-
-  8                       Pembuatan/pemrosesan    Belum dimulai
-                          PDF dan QR              
-
-  9                       Halaman verifikasi      Belum dimulai
-                          publik                  
-
-  10                      Pengujian, keamanan,    Belum dimulai
-                          dan deployment          
-
-  11                      Pengembangan portal     Belum dimulai
-                          utama madrasah          
-
-  12                      Pengembangan modul      Belum dimulai
-                          administrasi, SDM, dan  
-                          akademik                
-  -----------------------------------------------------------------------
-
-### Fokus pekerjaan saat ini: Tahap 5
-
-Chat baru harus melanjutkan dari **Tahap 5 --- Membuat database D1 dan
-penyimpanan R2**, bukan mengulang perancangan dari awal.
-
-Target tahap 5:
-
-1.  Memastikan nama database D1 dan binding yang digunakan oleh Worker.
-2.  Membuat database D1 untuk lingkungan pengembangan dan/atau produksi
-    sesuai kebutuhan.
-3.  Menyiapkan migration SQL awal.
-4.  Menentukan tabel inti dan relasinya.
-5.  Menjalankan migration dan memverifikasi tabel benar-benar terbentuk.
-6.  Membuat bucket R2 untuk menyimpan PDF.
-7.  Menghubungkan binding R2 ke Worker.
-8.  Menguji operasi dasar unggah, baca, dan hapus objek melalui endpoint
-    yang dibatasi otorisasi.
-9.  Memastikan file PDF privat tidak dapat diakses publik secara
-    langsung.
-10. Memperbarui README dan dokumen konteks dengan nama resource,
-    binding, perintah, dan hasil pengujian yang benar-benar sudah
-    dilakukan.
+Catatan penamaan yang sering membingungkan: `src/documents.js` adalah **kerangka API admin** (Tahap 4), sedangkan `src/data/documents.js` adalah **lapisan data dokumen** (Tahap 5).
 
-**Jangan menganggap target di atas sudah selesai.** Tandai setiap item
-selesai hanya setelah pengguna menjalankan langkahnya dan hasilnya telah
-diverifikasi.
+---
 
-### Rancangan tabel D1 awal
+## 4. Fitur
 
-Skema berikut adalah rancangan awal yang dapat disesuaikan setelah
-memeriksa kebutuhan dan kode lama:
-
--   `users`: identitas pengguna aplikasi, email, nama, peran, status.
--   `documents`: metadata dokumen, nomor dokumen, judul, kode
-    verifikasi, status, pemilik/pembuat, waktu pembuatan.
--   `document_versions`: riwayat versi dan referensi objek PDF di R2,
-    ukuran, tipe berkas, hash SHA-256, waktu unggah.
--   `audit_logs`: aktivitas penting seperti pembuatan, unggah,
-    finalisasi, pencabutan, dan perubahan status.
--   `settings`: konfigurasi aplikasi yang bukan rahasia.
-
-Status dokumen yang direncanakan: - `DRAFT` - `ACTIVE` - `REVOKED` -
-`SUPERSEDED`
-
-Nama kolom, tipe data, constraint, indeks, foreign key, dan strategi
-migrasi harus ditentukan melalui migration SQL yang ditinjau sebelum
-dijalankan.
-
-### Rancangan penyimpanan R2
-
--   Simpan PDF dengan object key yang tidak mudah ditebak dan tidak
-    menggunakan nama file asli sebagai satu-satunya pengenal.
--   Simpan object key dan metadata file di D1.
--   Jangan menyimpan isi PDF di D1.
--   Jangan membuat bucket PDF privat menjadi publik hanya agar tautan
-    mudah dibuka.
--   Unduhan/akses PDF harus melalui Worker yang memeriksa status dokumen
-    dan otorisasi yang sesuai.
--   Jangan mengunggah file rahasia atau dokumen nyata ke repository
-    GitHub.
--   Pertimbangkan batas ukuran unggahan, validasi MIME type, validasi
-    ekstensi, dan pemeriksaan nama file.
--   Hash SHA-256 dihitung atas PDF final yang benar-benar disimpan. Jika
-    QR ditanam ke PDF, finalisasi QR dilakukan sebelum hash dihitung.
-
-------------------------------------------------------------------------
-
-## 5. Rencana API
-
-Rancangan endpoint awal (dapat berubah setelah audit dan implementasi):
-
-  -------------------------------------------------------------------------------
-  Metode                  Endpoint                        Kegunaan
-  ----------------------- ------------------------------- -----------------------
-  `GET`                   `/api/health`                   Memeriksa Worker aktif
-
-  `POST`                  `/api/documents`                Membuat metadata
-                                                          dokumen
-
-  `GET`                   `/api/documents`                Menampilkan daftar
-                                                          dokumen untuk admin
-
-  `GET`                   `/api/documents/:id`            Detail dokumen
-
-  `POST`                  `/api/documents/:id/upload`     Mengunggah PDF
-
-  `POST`                  `/api/documents/:id/finalize`   Memfinalisasi dokumen
-                                                          dan statusnya
-
-  `POST`                  `/api/documents/:id/revoke`     Mencabut dokumen
-
-  `GET`                   `/api/verify/:code`             Verifikasi publik
-                                                          berdasarkan kode
-
-  `GET`                   `/api/verify/:code/pdf`         Akses PDF sesuai
-                                                          kebijakan akses
-  -------------------------------------------------------------------------------
-
-Endpoint admin wajib memeriksa autentikasi dan otorisasi di sisi server.
-Menyembunyikan tombol di frontend bukan pengamanan.
-
-------------------------------------------------------------------------
-
-## 6. Peran Pengguna
-
-Peran yang direncanakan:
-
--   `SUPER_ADMIN`: pengaturan sistem dan seluruh kewenangan.
--   `ADMIN`: pengelolaan operasional sesuai kewenangan.
--   `OPERATOR`: input dan pengelolaan dokumen sesuai batas kewenangan.
--   `VIEWER`: akses baca sesuai izin.
-
-Daftar peran ini masih rancangan. Terapkan prinsip hak akses minimum
-(*least privilege*). Jangan mempercayai role yang dikirim oleh browser;
-periksa identitas dan role di backend.
-
-------------------------------------------------------------------------
-
-## 7. Aturan Pengembangan
-
-### A. Cara kerja dengan Claude.ai Free dan GitHub
-
-1.  Pengerjaan dilakukan melalui browser menggunakan Claude.ai Free dan
-    GitHub Web.
-2.  Jangan mengasumsikan tersedia terminal lokal, VS Code, Claude Code,
-    atau akses langsung Claude untuk melakukan commit ke repository.
-3.  Claude harus memberikan instruksi yang dapat dijalankan melalui
-    dashboard Cloudflare dan GitHub Web, kecuali pengguna menyatakan
-    memiliki lingkungan terminal.
-4.  Jika Claude menghasilkan kode, sebutkan nama/path file secara jelas
-    dan berikan isi file lengkap ketika diminta membuat atau mengganti
-    file.
-5.  Jelaskan apakah tindakan dilakukan di Claude, GitHub, atau
-    Cloudflare.
-6.  Jangan mengklaim telah mengubah repository, membuat resource
-    Cloudflare, menjalankan migration, atau melakukan deployment jika
-    pengguna belum melakukannya dan belum ada bukti hasil.
-7.  Jika integrasi GitHub Claude tersedia, gunakan hanya sesuai izin
-    yang diberikan. Jangan menganggap integrasi tersebut otomatis dapat
-    melakukan commit/push.
-8.  Untuk perubahan file melalui GitHub Web: buka repository, pilih
-    **Add file → Create new file** atau buka file yang ada untuk diedit,
-    masukkan path dan isi, lalu **Commit changes**.
-
-### B. Pola pengerjaan bertahap
-
--   Kerjakan satu tahap pada satu waktu.
--   Sebelum memberi instruksi, periksa status tahap dan file yang sudah
-    ada.
--   Berikan langkah berurutan, rinci, dan ramah pemula.
--   Jangan melompat ke tahap berikutnya sebelum tahap saat ini diuji.
--   Setelah setiap langkah penting, minta pengguna menjalankan dan
-    mengirim hasil/screenshot/error yang relevan.
--   Jika terjadi error, cari akar masalah dan perbaiki bagian terkait.
-    Jangan membangun ulang seluruh proyek tanpa alasan.
--   Pertahankan kode yang sudah berfungsi.
--   Setelah perubahan, jelaskan file yang dibuat/diubah, alasannya, dan
-    cara menguji.
--   Perbarui tabel progres setelah pengguna mengonfirmasi hasil.
-
-### C. Standar kode
-
--   Gunakan JavaScript yang kompatibel dengan Cloudflare Workers.
--   Ikuti API dan konfigurasi Cloudflare yang berlaku saat implementasi;
-    jangan mengarang nama binding atau properti.
--   Pisahkan routing, autentikasi, logika dokumen, verifikasi, dan
-    utilitas secara wajar.
--   Validasi semua input di backend.
--   Tangani error dengan respons yang konsisten dan tidak membocorkan
-    detail internal.
--   Gunakan prepared statements/bind parameters untuk query D1.
--   Gunakan migration SQL yang berurutan dan dapat dilacak.
--   Jangan mengandalkan data dari frontend sebagai sumber kebenaran.
--   Tambahkan indeks dan constraint sesuai kebutuhan query dan
-    integritas data.
--   Hindari duplikasi kode dan konfigurasi.
-
-### D. Keamanan dan privasi
-
--   Jangan pernah menaruh API token, secret, password, private key,
-    credential, atau data pribadi di kode sumber maupun GitHub.
--   Gunakan mekanisme secret/binding Cloudflare yang sesuai.
--   Jangan pernah menampilkan secret di log atau pesan error.
--   Bucket R2 untuk PDF harus privat secara default.
--   Batasi ukuran dan jenis file yang dapat diunggah.
--   Validasi autentikasi dan izin pada setiap endpoint admin.
--   Validasi token Cloudflare Access di backend sesuai issuer dan
-    audience yang benar; jangan hanya memeriksa keberadaan header.
--   Gunakan HTTPS.
--   Terapkan pencatatan audit untuk tindakan penting.
--   Jangan menyimpan dokumen madrasah nyata di repository.
--   Uji dengan data dummy terlebih dahulu.
-
-### E. Migrasi dari Google Apps Script
-
--   Jangan menghapus atau mematikan aplikasi Google Apps Script lama
-    sebelum sistem baru diuji dan disetujui.
--   Pertahankan kode verifikasi/ID lama jika diperlukan agar QR yang
-    sudah beredar tetap dapat diverifikasi.
--   Petakan `SpreadsheetApp` ke D1, `DriveApp` ke R2, `HtmlService` ke
-    frontend, dan `doGet`/`doPost` ke routing Worker sesuai fungsi
-    aktual.
--   Audit kode lama terlebih dahulu; jangan mengasumsikan seluruh fungsi
-    dapat dipindahkan satu banding satu.
--   Siapkan strategi migrasi data dan pengujian kompatibilitas.
--   Selama masa transisi, pertahankan sistem lama dalam kondisi
-    aman/read-only jika memungkinkan.
-
-------------------------------------------------------------------------
-
-## 8. Definisi Selesai (Definition of Done)
-
-Satu tahap baru boleh dinyatakan selesai apabila:
-
-1.  Semua pekerjaan dalam ruang lingkup tahap telah dilakukan.
-2.  Pengguna telah menjalankan instruksi pada akun/repository miliknya.
-3.  Hasil utama telah diuji dan bukti hasilnya tersedia (misalnya
-    output, screenshot, atau respons API).
-4.  Tidak ada error kritis yang belum ditangani.
-5.  Dokumentasi dan status progres diperbarui.
-6.  Tahap berikutnya dan prasyaratnya jelas.
-
-Jangan memberi label "selesai" hanya karena kode sudah ditulis oleh AI.
-
-------------------------------------------------------------------------
-
-## 9. Informasi yang Harus Dikonfirmasi pada Chat Baru
-
-Sebelum memberi perintah yang mengubah resource, minta/konfirmasi hanya
-informasi yang memang belum tersedia:
-
--   Nama repository dan branch aktif.
--   Apakah fondasi Worker tahap 4 sudah berjalan dan endpoint health
-    berhasil.
--   Nama Worker yang sebenarnya.
--   Nama database D1 yang sebenarnya dan binding yang digunakan.
--   Nama bucket R2 yang sebenarnya dan binding yang digunakan.
--   Apakah pengguna sedang mengerjakan lingkungan development atau
-    production.
--   Isi `wrangler.jsonc`/`wrangler.toml` dan file terkait yang sudah
-    ada, jika perlu ditinjau.
-
-Jangan meminta token, password, atau secret kepada pengguna. Jika perlu
-memeriksa konfigurasi, minta pengguna menyamarkan nilai rahasia terlebih
-dahulu.
-
-------------------------------------------------------------------------
-
-## 10. Instruksi Pembuka untuk Chat Baru
-
-Gunakan pesan penghubung berikut untuk memulai chat baru. Sertakan
-dokumen `PROJECT_CONTEXT.md` sebagai lampiran atau tempelkan isinya jika
-integrasi file tidak tersedia.
-
-**Pesan penghubung:**
-
-Saya melanjutkan proyek **Sistem Digital Terpadu MTs Yatabu** dari chat
-sebelumnya. Jadikan file `PROJECT_CONTEXT.md` sebagai pedoman utama dan
-sumber konteks proyek.
-
-Kondisi penting: - Saya menggunakan **Claude.ai Free melalui browser**
-dan **GitHub Private melalui GitHub Web**. - Arsitektur yang dipilih:
-GitHub Private + Cloudflare Workers + Cloudflare D1 + Cloudflare R2. -
-Proyek mencakup migrasi sistem TTE QR/verifikasi dokumen dari Google
-Apps Script dan pengembangan portal digital madrasah. - Posisi
-pengerjaan sekarang adalah **Tahap 5 --- Membuat database D1 dan
-penyimpanan R2**. - Jangan mengulang perancangan dari awal dan jangan
-langsung melompat ke tahap 6. - Lanjutkan secara bertahap dari kondisi
-repository dan Cloudflare yang benar-benar ada. - Berikan instruksi yang
-cocok untuk pemula, dengan penjelasan jelas apakah langkah dilakukan di
-Claude, GitHub, atau dashboard Cloudflare. - Jangan mengklaim telah
-membuat atau mengubah resource/file jika saya belum menjalankannya. -
-Jangan meminta atau menampilkan secret, token, password, atau
-credential. - Sebelum mengubah file, periksa struktur dan isi file yang
-sudah ada agar tidak menimpa pekerjaan sebelumnya.
-
-**Tugas pertama Anda:** lanjutkan Tahap 5. Mulailah dengan menjelaskan
-tujuan tahap ini dan memeriksa konfigurasi Worker yang sudah ada,
-khususnya `wrangler.jsonc` atau `wrangler.toml`, `package.json`, dan
-file entry point Worker. Setelah itu pandu saya membuat D1, migration
-SQL, bucket R2, binding, dan pengujian dasar satu per satu. Jangan
-lanjut ke tahap berikutnya sebelum pengujian tahap 5 berhasil.
-
-Jika saya belum memberikan isi file konfigurasi, minta saya menempelkan
-isi file yang relevan (hapus/samarkan semua nilai rahasia terlebih
-dahulu). Setelah setiap langkah, tunggu hasil dari saya sebelum
-melanjutkan.
-
-------------------------------------------------------------------------
-
-## 11. Catatan Pemeliharaan Dokumen
-
-Setiap kali ada perubahan keputusan atau progres: - Perbarui bagian
-arsitektur jika teknologi/binding berubah. - Perbarui struktur folder
-berdasarkan repository aktual. - Catat nama resource Cloudflare yang
-benar-benar dibuat. - Tandai status tahap hanya berdasarkan hasil yang
-sudah diuji. - Catat keputusan penting dan alasan perubahan. - Jangan
-menyimpan credential atau secret di dokumen ini.
+### 4.1 Sudah ada (kode dan uji otomatis; keberhasilan di Cloudflare mengikuti bagian 5)
+
+- Routing API, penanganan galat terpusat, validasi request, respons JSON standar, CORS aman (bawaan same-origin, `*` tidak pernah diterima), header keamanan.
+- `GET /api/health`: status tiap binding (`terhubung`, `belum_dikonfigurasi`, `galat`) dan `skema` (`siap`, `belum_dimigrasi`). Hasil disimpan 30 detik.
+- Frontend: beranda, login (kerangka), dashboard dasar, verifikasi publik. Responsif, hijau tua, putih, aksen emas, CSP ketat.
+- Skema D1: lima tabel (`users`, `documents`, `document_versions`, `audit_logs`, `settings`), FK, indeks pencarian, indeks parsial, trigger aturan.
+- Lapisan data dan R2: buat draf, ubah metadata, lampirkan PDF asli dan final, terbitkan (versi lama otomatis `SUPERSEDED`), revisi, cabut, batalkan draf, cari, audit atomik, pencarian objek yatim, pemeriksaan checksum.
+
+### 4.2 Sengaja masih kerangka (gagal tertutup)
+
+| Bagian | Perilaku sementara | Tahap |
+|---|---|---|
+| Autentikasi admin (`src/auth.js`) | Selalu menolak (501 `AUTENTIKASI_BELUM_TERSEDIA`) | 6 |
+| API admin (`POST /api/admin`) | 501, tidak ada aksi | 4 dan 6 |
+| Verifikasi publik (`GET /api/public/verify`) | Selalu `TIDAK_DAPAT_DIVERIFIKASI` (501), tidak pernah `VALID` | 9 |
+| Unggah PDF lewat HTTP | Belum ada rute | 4 dan 6 |
+| Klien PDF dan QR (pdf-lib, qrcode, jsQR) | Belum dipindah dari sistem lama | 8 |
+
+### 4.3 Fitur sistem lama yang **wajib dipertahankan** (ringkas; rinci di `docs/MIGRATION_PLAN.md` bagian 10)
+
+- Login hanya untuk akun terdaftar dan aktif, peran ADMIN dan PETUGAS.
+- Wizard penerbitan; nomor surat unik; tanggal `dd-MM-yyyy`; 22 kategori (penulisan "MoU"); Penandatangan 1 wajib; Penandatangan 2 dan jabatannya berpasangan dan tidak boleh sama.
+- QR dengan logo, uji baca sebelum dipakai, posisi dapat digeser, uji baca QR pada PDF final; PDF asli dan final tersimpan terpisah; SHA-256 dari byte yang tersimpan.
+- Revisi (surat lama otomatis tidak berlaku), pencabutan beralasan, pembatalan draf, daftar dan pencarian, audit log.
+- Halaman publik tanpa login: lima status `VALID`, `DICABUT`, `TIDAK_DITEMUKAN`, `TIDAK_DAPAT_DIVERIFIKASI`, `INTEGRITAS_TIDAK_SESUAI`. `VALID` **hanya** bila semua pemeriksaan lolos. Hanya field daftar-putih yang tampil; alasan pencabutan tidak ditampilkan.
+- **QR lama yang sudah terbit harus tetap dapat diverifikasi.**
+
+---
+
+## 5. Progres
+
+Peta tahap dari pemilik: 1 Fondasi GitHub dan Cloudflare, 2 Audit Apps Script lama, 3 Struktur aplikasi, 4 Backend Workers, 5 Database D1 dan R2, 6 Login dan keamanan, 7 Migrasi TTE QR Code, 8 PDF dan QR Code, 9 Verifikasi publik, 10 Pengujian dan deployment, 11 Portal utama, 12 Modul administrasi, SDM, dan akademik. Pemilik tidak selalu mengikuti urutan nomor (audit dikerjakan sebelum Tahap 1).
+
+| Tahap | Status | Catatan |
+|---|---|---|
+| 1 Fondasi GitHub dan Cloudflare | **Terkonfirmasi pemilik** (praktis) | Repo Private, R2 aktif, Access dengan One-time PIN, subdomain `mtsyatabu`, Worker `digital` ter-deploy, D1 dan R2 dibuat |
+| 2 Audit Apps Script | **Selesai** | `docs/MIGRATION_PLAN.md` revisi 4. 22 file diaudit. Keputusan D-01 sampai D-09 **belum diputuskan** (bagian 7) |
+| 3 Struktur aplikasi | **Terkonfirmasi pemilik** | Checklist berhasil semua |
+| 4 Backend Workers | **Sebagian** | Fondasi (router, galat, validasi, CORS, health) terkonfirmasi. **Aksi API admin belum dibuat** |
+| Frontend dasar | **Terkonfirmasi pemilik** | Checklist berhasil semua |
+| **5 D1 dan R2** | **BERJALAN, belum dikonfirmasi** | Lihat di bawah |
+| 6 Login dan keamanan | Belum | Validasi JWT Access, allowlist, peran, CSRF, CSP/frame policy |
+| 7 Migrasi TTE QR | Belum | Ekspor manual 14 surat, impor, uji paritas, keputusan opsi QR lama |
+| 8 PDF dan QR | Belum | Pindahkan klien PDF dan QR, unggah ke R2 |
+| 9 Verifikasi publik | Belum | Halaman dan API publik sungguhan |
+| 10 Pengujian dan deployment | Belum | Uji penerimaan dan cutover |
+| 11, 12 | Belum | Portal dan modul lain |
+
+### Tahap 5: keadaan rinci
+
+**Sudah dikerjakan Claude (di sandbox, hasil uji otomatis 73 lulus dan 0 gagal saat dokumen ini dibuat):** lima migrasi SQL, `src/storage.js`, `src/data/*`, pemeriksaan skema di `/api/health`, uji (SQLite sungguhan + R2 palsu), skenario terpadu, skrip uji lokal, skrip verifikasi cadangan, `docs/DATABASE_R2.md`, `docs/BACKUP.md`. Zip diserahkan kepada pemilik.
+
+**Langkah terakhir pemilik:** menjalankan `npm run d1:migrasi:produksi` dan mendapat galat `'wrangler' is not recognized`. Penyebab hampir pasti: `npm install` belum dijalankan (Wrangler adalah dependensi proyek). Claude sudah memberi langkah perbaikan: `node --version`, `npm install`, `npx wrangler login`, ulang migrasi, cek `/api/health`. **Hasilnya belum dilaporkan.**
+
+**Belum terbukti (jangan dianggap selesai):**
+
+1. Zip Tahap 5 sudah di-commit dan ter-deploy atau belum.
+2. Lima migrasi sudah berjalan di D1 produksi.
+3. `/api/health` melaporkan `skema.status = siap`.
+4. Bucket `yatabu-dokumen` privat (akses `r2.dev` Disabled, tanpa domain kustom dan CORS).
+5. Uji manual pada D1 dan R2 asli (`docs/DATABASE_R2.md` bagian 5.2) dan backup pertama (`docs/BACKUP.md`).
+6. Perilaku D1 dan R2 asli: opsi `sha256` pada `put` R2, pesan galat persis, dan apakah konsol D1 di dashboard menerima `CREATE TRIGGER`. Semuanya mengikuti dokumentasi Cloudflare dan baru terbukti setelah diuji pemilik.
+7. `npm install`, `wrangler dev`, dan `npm run uji:lokal` belum pernah dijalankan siapa pun (sandbox Claude tanpa jaringan).
+8. **Frontend tidak diuji ulang di browser pada Tahap 5.** Uji browser Tahap 3 lulus (60 pemeriksaan), tetapi alatnya hilang saat sandbox direset. Frontend tidak berubah; hanya respons health menambah field `skema`.
+
+**Checklist keberhasilan Tahap 5 (belum dikonfirmasi pemilik):**
+
+- [ ] Zip di-commit, repo tetap Private.
+- [ ] D1 `yatabu-db` ada dan `database_id` benar.
+- [ ] Bucket `yatabu-dokumen` ada, akses publik Disabled.
+- [ ] Migrasi berjalan dengan satu cara; lima tabel terlihat.
+- [ ] `/api/health`: `ok`, binding `terhubung`, `skema` `siap` versi `1`.
+- [ ] Uji manual D1 dan R2 asli berhasil, termasuk penolakan data salah.
+- [ ] Backup pertama dibuat dan `verifikasi-cadangan` melaporkan semuanya cocok.
+- [ ] Hasil backup disimpan di luar GitHub.
+
+---
+
+## 6. Langkah berikutnya
+
+1. Minta pemilik melaporkan hasil: `node --version`, `npm install`, `npx wrangler login`, `npm run d1:migrasi:produksi`, dan `/api/health` (bagian `binding` dan `skema`).
+2. Selesaikan checklist Tahap 5 (bagian 5). Perbaiki hanya yang gagal. **Jangan mulai Tahap 6 sebelum pemilik mengonfirmasi checklist.**
+3. Setelah dikonfirmasi: perbarui dokumen ini (progres), lalu tunggu perintah pemilik untuk tahap berikutnya. Urutan yang wajar: Tahap 4 (aksi API admin) dan 6 (login) sebelum unggah PDF lewat HTTP; lalu 7, 8, 9, 10.
+
+### Cara memulai chat baru (tempel di pesan pertama)
+
+```
+Lanjutkan proyek Pusat Aplikasi Digital MTs Yatabu. Baca PROJECT_CONTEXT.md terlampir sepenuhnya.
+Posisi: Tahap 5 (D1 dan R2) berjalan, checklist belum dikonfirmasi.
+Hasil langkah terakhir saya: <tempel hasil npm install / migrasi / health di sini>
+Berkas terlampir: PROJECT_CONTEXT.md, MIGRATION_PLAN.md, <zip atau berkas yang relevan>.
+```
+
+Lampirkan juga berkas yang relevan dengan pekerjaan (Claude tidak dapat membaca repo Private). Jangan lampirkan rahasia, PDF surat, atau ekspor data madrasah.
+
+---
+
+## 7. Keputusan dan risiko terbuka
+
+### Sudah diputuskan
+
+| Hal | Keputusan |
+|---|---|
+| Platform | Workers (bukan Pages) |
+| Alamat | `digital.mtsyatabu.workers.dev` (gratis). Nama Worker dan subdomain tidak boleh diganti setelah QR baru dicetak |
+| Login sementara | One-time PIN |
+| Kategori surat | 22 kategori, penulisan "MoU" (catatan lama "18 kategori" keliru) |
+| Nama R2 binding | `BUCKET` |
+
+### Belum diputuskan (rekomendasi Claude di `docs/MIGRATION_PLAN.md` bagian 12)
+
+| ID | Keputusan | Rekomendasi |
+|---|---|---|
+| D-01 | Cara QR lama tetap hidup | Opsi B: sistem lama menjadi proksi tipis ke API publik Worker setelah paritas terbukti |
+| D-02 | Izin mengubah satu fungsi lama saat cutover | Setuju hanya pada Tahap 10 |
+| D-03 | Domain permanen | Domain sendiri berbayar jangka panjang; keputusan nanti, tanyakan biaya dulu |
+| D-04 | Rahasia tanda tangan baris lama (`ROW_SIGNING_SECRET`): dipindah atau tanda tangan ulang | Verifikasi dulu, lalu putuskan. Nilainya tidak boleh dikirim ke chat |
+| D-05 | Cakupan impor audit log lama | Semua |
+| D-06 | Revisi berantai nomor sama | Sudah dipecahkan oleh model versi (nomor surat tetap), tinggal dikonfirmasi |
+| D-07 | PDF final publik bagi pemegang tautan atau hanya metadata | Tetap seperti sekarang kecuali madrasah memutuskan lain |
+| D-08 | Ekspor data lama | Manual (cukup untuk 14 surat) |
+| D-09 | Pengelolaan daftar pilihan (kategori, penandatangan, jabatan) | Halaman admin sederhana |
+
+### Risiko utama
+
+| Risiko | Mitigasi |
+|---|---|
+| **QR lama (14 surat) bergantung pada deployment Apps Script Publik.** Jika dihapus atau diarsipkan, atau akun pemilik berubah, semua QR lama mati | **Jangan menghapus atau mengarsipkan deployment lama.** Ubah hanya lewat "Edit deployment, versi baru". Jangan ubah "Execute as" dan "Who has access" (Publik: sebagai pemilik, akses siapa saja; Admin: sebagai pengguna yang mengakses, akun Google) |
+| Dua sumber kebenaran (Sheets/Drive dan D1/R2): pencabutan di sistem baru tidak terlihat di QR lama | Satu sumber kebenaran saat cutover (opsi B). Bekukan penerbitan di sistem lama sebelum impor akhir |
+| PDF berubah sedikit saat dipindah (hash tidak cocok) | Hitung SHA-256 sebelum dan sesudah; tidak ada konversi PDF |
+| `ROW_SIGNING_SECRET` hilang atau bocor | Cadangan oleh pemilik; Claude tidak pernah melihat nilainya |
+| CPU 10 ms Workers Free untuk hash PDF besar | Hash dari klien dan diperiksa R2 saat `put`; verifikasi publik memakai checksum R2 (diukur di Tahap 9) |
+| Rute admin tanpa validasi JWT bisa dijangkau lewat alamat lain | Validasi JWT Access di setiap rute admin (Tahap 6) |
+| Backup belum ada | Backup pertama wajib setelah Tahap 5 (`docs/BACKUP.md`) |
+
+### Fakta sistem lama yang harus diingat
+
+- 22 berkas Apps Script (16 `.gs`, 5 HTML, 1 manifest). **Tidak ada `doPost`.** Komunikasi lewat `google.script.run` ke `adminApi` (16 aksi) dan `publicVerify`.
+- ID dokumen lama `YTB-XXXX-XXXX-XXXX` (alfabet tanpa I, O, 0, 1). Di sistem baru, kode yang sama dimuat sebagai `verification_code` per versi.
+- Tanda tangan baris v2 (HMAC-SHA256 atas 19 kolom) melindungi baris dari perubahan manual.
+- Sheet `Konfigurasi` lama: sel kunci baris data pertama tertulis ID logo, seharusnya `NAMA_SISTEM` (tidak mengganggu fungsi; perbaikan opsional).
+- Temuan R-12 sistem lama (revisi kedua dengan nomor sama ditolak) tidak terjadi di model baru.
+
+---
+
+## 8. Aturan pengembangan
+
+### 8.1 Cara kerja
+
+1. **Bertahap, berhenti setelah tiap tahap.** Jangan mengerjakan beberapa tahap sekaligus. Setelah selesai, berhenti dan tunggu perintah atau konfirmasi pemilik. Pemilik biasa mengetik "Lanjutkan" atau "Mulai Tahap N".
+2. **Format jawaban setiap tahap:** A tujuan, B file yang dibuat atau diubah, C kode lengkap tiap file, D cara memasukkan ke GitHub (lewat browser), E konfigurasi Cloudflare (dashboard), F cara menguji, G hasil yang seharusnya, H solusi jika error, I checklist keberhasilan. Untuk jawaban yang sangat panjang, taruh ringkasan, deployment, dan checklist **di depan** dan kode di akhir.
+3. **Kode lengkap**, bukan potongan. Tidak ada placeholder untuk fungsi inti. Kerangka yang sengaja kosong harus **gagal tertutup** dan diberi label jelas.
+4. Berikan nama file dan lokasi folder yang tepat. Jangan mengubah berkas yang tidak berkaitan. Jangan menghapus fitur tanpa persetujuan pemilik.
+5. Sertakan zip proyek terbaru untuk kemudahan, **dan** kode lengkap di chat bila pemilik memintanya.
+6. Bahasa Indonesia untuk semua yang dibaca pemilik.
+
+### 8.2 Kejujuran tentang pengujian dan deployment
+
+- **Jangan mengklaim sesuatu sudah diuji, di-deploy, atau berhasil** kecuali benar-benar dijalankan. Nyatakan terpisah: (a) yang dijalankan Claude dan hasilnya, (b) yang **belum** diuji, (c) yang harus diuji pemilik.
+- Jangan menganggap database, bucket, atau binding sudah ada sebelum dikonfigurasi dan terbukti (`/api/health`).
+- Bila uji gagal, periksa dulu apakah penyebabnya kode atau ujinya sendiri, lalu laporkan apa adanya. Uji alat pemeriksa dengan salinan yang sengaja dirusak agar tidak memberi rasa aman palsu.
+- Perilaku platform (Cloudflare, D1, R2, Wrangler) yang mungkin berubah: **cari dokumentasi terbaru** sebelum menyatakan, dan beri label "dugaan" bila tidak terverifikasi.
+- Kesalahan Claude sendiri diakui dan dikoreksi, termasuk di dokumen.
+
+### 8.3 Aturan sistem lama dan data
+
+- **Jangan mengubah atau menghapus kode Apps Script lama** dan jangan menjalankan migrasi data sebelum pemilik menyetujui (Tahap 7 dan 10).
+- **Pertahankan QR lama yang masih berlaku**: `documentId`, format ID, dan hash tidak berubah.
+- Halaman verifikasi harus dapat diakses publik tanpa login.
+- Jangan membuat asumsi tentang isi berkas yang belum diberikan pemilik.
+
+### 8.4 Keamanan
+
+- **Tidak ada password, token, atau rahasia di GitHub, dokumen, atau chat.** Rahasia lewat secret Worker atau `.dev.vars` lokal. `.dev.vars`, `.env`, dan kunci diabaikan `.gitignore`.
+- PDF surat, ekspor spreadsheet, dan hasil backup **tidak boleh masuk GitHub**.
+- API admin wajib dilindungi: setiap rute admin memanggil `wajibLogin`. Sebelum Tahap 6, semuanya ditolak.
+- Verifikasi publik **gagal tertutup**: tidak pernah `VALID` kecuali semua pemeriksaan lolos. Klien juga menurunkan `VALID` yang tidak lengkap.
+- Gunakan SHA-256 untuk integritas PDF final. Gunakan audit log. Log audit tambah-saja.
+- Bucket R2 privat; berkas keluar hanya lewat Worker. Kunci objek acak dan **tidak pernah** muncul di DTO, respons, header, atau log.
+- CORS bawaan same-origin; tanda `*` tidak pernah diterima.
+- CSP ketat di frontend: tidak ada skrip, gaya, atau atribut event inline; data dari server dimasukkan sebagai teks (tanpa `innerHTML`).
+- Jangan menyimpan data pribadi (nama, email staf, dan sebagainya) di kode atau migrasi. Daftar penandatangan dan jabatan ada di tabel `settings`, bukan di kode.
+- Sistem bukan PSrE; jangan menulis klaim sebaliknya di antarmuka atau dokumen.
+
+### 8.5 Konvensi kode
+
+- JavaScript modules; `"type": "module"`. Tanpa framework dan tanpa langkah build.
+- Nama fungsi, variabel, dan pesan galat dalam Bahasa Indonesia. Nama tabel dan kolom database dalam bahasa Inggris snake_case (`documents`, `verification_code`).
+- Respons API: sukses `{ ok: true, data }`; gagal `{ ok: false, kode, pesan, ref, rincian? }`. Kode galat huruf besar bergaris bawah. Setiap respons galat membawa `ref` 8 karakter.
+- Rute modul wajib diawali `/api/<nama>/` dan didaftarkan lewat `modules/index.js`. Rute yang bertabrakan membuat Worker gagal dimuat (disengaja).
+- Setiap perubahan data penting berjalan sebagai **batch (transaksi)** bersama catatan audit. Gunakan `changes() > 0` untuk mengikat audit pada perubahan yang benar-benar terjadi.
+- Aturan data dijaga di database (CHECK, UNIQUE, FK, indeks parsial, trigger), bukan hanya di kode.
+- **Migrasi:** berkas `NNNN_deskripsi.sql`, nomor naik dan tidak dipakai ulang; berkas yang sudah dijalankan tidak diubah. Rentang: 0001 sampai 0099 inti, 0100 sampai 0199 TTE, 0200 sampai 0299 administrasi, 0300 sampai 0399 SDM, 0400 sampai 0499 akademik. Tidak ada kolom `BLOB` (PDF tidak disimpan di D1).
+- Waktu disimpan sebagai teks ISO 8601 `+07:00`. Tanggal surat `yyyy-MM-dd` di database, `dd-MM-yyyy` untuk tampilan.
+- **Model data:** satu dokumen punya banyak versi. Revisi = versi baru dengan nomor surat tetap. Status versi: `DRAFT`, `ACTIVE`, `REVOKED`, `SUPERSEDED`. Status dokumen: `DRAFT`, `ACTIVE`, `REVOKED`. Kode verifikasi ada pada versi. Paling banyak satu versi `ACTIVE` dan satu `DRAFT` per dokumen.
+- **R2:** kunci `dokumen/<64 hex acak>`; validasi jenis, tipe konten `application/pdf`, ukuran (bawaan 10 MB asli dan 15 MB final, batas mutlak 50 MB), tanda `%PDF-`, dan SHA-256 (dikirim klien, diperiksa R2 saat `put`).
+
+### 8.6 Perintah (Windows, Command Prompt, di folder proyek)
+
+| Perintah | Fungsi |
+|---|---|
+| `npm install` | Memasang Wrangler. **Wajib sebelum perintah npm lain** |
+| `npx wrangler login` | Login Cloudflare (sekali) |
+| `npm test` | Seluruh uji otomatis (uji database butuh Node.js 22.13+, bila lebih lama dilewati dan ditandai) |
+| `npm run periksa` | Berkas wajib, sintaks, wrangler.jsonc, pola rahasia, aturan frontend/CSP, migrasi |
+| `npm run dev` | Menjalankan lokal di `http://localhost:8787` |
+| `npm run d1:migrasi:lokal` / `npm run d1:migrasi:produksi` | Menjalankan migrasi (lokal atau Cloudflare). Pilih satu cara, jangan dicampur dengan konsol dashboard |
+| `npm run uji:lokal` | Skenario D1+R2 pada simulasi Wrangler |
+| `npm run deploy` | Deploy manual (biasanya otomatis lewat Workers Builds saat commit ke `main`) |
+
+Deploy normal: commit ke `main`, lalu Workers Builds (Worker `digital`) men-deploy otomatis. Nama Worker di dashboard harus sama dengan `name` di `wrangler.jsonc`. Panduan: `docs/DEPLOYMENT.md`, `docs/DATABASE_R2.md`.
+
+### 8.7 Mengelola dokumen ini
+
+Perbarui PROJECT_CONTEXT.md **setiap tahap selesai dan dikonfirmasi**: bagian 5 (progres), 6 (langkah berikutnya), 7 (keputusan dan risiko), dan struktur folder bila berubah. Pemilik dapat memintanya kapan saja ("perbarui PROJECT_CONTEXT.md"). Dokumen ini bukan pengganti `docs/ARSITEKTUR.md` dan `docs/MIGRATION_PLAN.md`; rujuk keduanya untuk rincian.
