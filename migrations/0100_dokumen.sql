@@ -8,10 +8,13 @@
 -- Status versi    : DRAFT, ACTIVE, REVOKED, SUPERSEDED.
 -- Status dokumen  : DRAFT, ACTIVE, REVOKED (SUPERSEDED hanya berlaku untuk versi).
 -- Berkas PDF tidak disimpan di D1. Kolom *_object_key hanya menunjuk ke objek di R2 dan tidak boleh ditampilkan ke publik.
+--
+-- CATATAN BATAS D1: pola LIKE dan GLOB maksimal 50 byte (lihat 0001_inti.sql). ID dokumen, kode verifikasi, dan
+-- waktu diperiksa dengan panjang tetap, penanda tetap, dan pola pendek per bagian.
 
 CREATE TABLE documents (
   id                  TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36),
-  document_id         TEXT NOT NULL UNIQUE CHECK (document_id GLOB 'DOK-[A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9]'),
+  document_id         TEXT NOT NULL UNIQUE CHECK (length(document_id) = 14 AND substr(document_id, 1, 4) = 'DOK-' AND substr(document_id, 5) NOT GLOB '*[^A-HJ-NP-Z2-9]*'),
   document_number     TEXT NOT NULL CHECK (length(document_number) BETWEEN 3 AND 100),
   document_number_key TEXT NOT NULL UNIQUE
                       CHECK (length(document_number_key) BETWEEN 3 AND 100
@@ -27,8 +30,8 @@ CREATE TABLE documents (
   status              TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'REVOKED')),
   current_version_id  TEXT REFERENCES document_versions (id) ON DELETE SET NULL,
   created_by          TEXT NOT NULL REFERENCES users (id),
-  created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', '+7 hours') || '+07:00') CHECK (created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]+07:00'),
-  updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', '+7 hours') || '+07:00') CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]+07:00'),
+  created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', '+7 hours') || '+07:00') CHECK (length(created_at) = 25 AND created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND substr(created_at, 12, 8) GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' AND substr(created_at, 20) = '+07:00'),
+  updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', '+7 hours') || '+07:00') CHECK (length(updated_at) = 25 AND updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND substr(updated_at, 12, 8) GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' AND substr(updated_at, 20) = '+07:00'),
   CONSTRAINT ck_dok_penandatangan2_berpasangan CHECK ((signatory_2_name = '') = (signatory_2_title = ''))
 );
 
@@ -37,7 +40,12 @@ CREATE TABLE document_versions (
   document_pk              TEXT NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
   version_number           INTEGER NOT NULL CHECK (version_number >= 1),
   status                   TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'REVOKED', 'SUPERSEDED')),
-  verification_code        TEXT NOT NULL UNIQUE CHECK (verification_code GLOB 'YTB-[A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9]-[A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9]-[A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9][A-HJ-NP-Z2-9]'),
+  verification_code        TEXT NOT NULL UNIQUE
+                           CHECK (length(verification_code) = 18 AND substr(verification_code, 1, 4) = 'YTB-'
+                                  AND substr(verification_code, 9, 1) = '-' AND substr(verification_code, 14, 1) = '-'
+                                  AND substr(verification_code, 5, 4) NOT GLOB '*[^A-HJ-NP-Z2-9]*'
+                                  AND substr(verification_code, 10, 4) NOT GLOB '*[^A-HJ-NP-Z2-9]*'
+                                  AND substr(verification_code, 15, 4) NOT GLOB '*[^A-HJ-NP-Z2-9]*'),
 
   -- Salinan metadata saat versi dibuat. Tidak berubah setelah versi keluar dari DRAFT.
   title                    TEXT NOT NULL CHECK (length(title) BETWEEN 3 AND 300),
@@ -62,12 +70,12 @@ CREATE TABLE document_versions (
   final_size_bytes         INTEGER CHECK (final_size_bytes IS NULL OR final_size_bytes BETWEEN 1 AND 52428800),
 
   created_by               TEXT NOT NULL REFERENCES users (id),
-  created_at               TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', '+7 hours') || '+07:00') CHECK (created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]+07:00'),
-  activated_at             TEXT CHECK (activated_at IS NULL OR activated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]+07:00'),
+  created_at               TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', '+7 hours') || '+07:00') CHECK (length(created_at) = 25 AND created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND substr(created_at, 12, 8) GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' AND substr(created_at, 20) = '+07:00'),
+  activated_at             TEXT CHECK (activated_at IS NULL OR (length(activated_at) = 25 AND activated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND substr(activated_at, 12, 8) GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' AND substr(activated_at, 20) = '+07:00')),
   activated_by             TEXT REFERENCES users (id),
-  superseded_at            TEXT CHECK (superseded_at IS NULL OR superseded_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]+07:00'),
+  superseded_at            TEXT CHECK (superseded_at IS NULL OR (length(superseded_at) = 25 AND superseded_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND substr(superseded_at, 12, 8) GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' AND substr(superseded_at, 20) = '+07:00')),
   superseded_by_version_id TEXT REFERENCES document_versions (id),
-  revoked_at               TEXT CHECK (revoked_at IS NULL OR revoked_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]+07:00'),
+  revoked_at               TEXT CHECK (revoked_at IS NULL OR (length(revoked_at) = 25 AND revoked_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*' AND substr(revoked_at, 12, 8) GLOB '[0-9][0-9]:[0-9][0-9]:[0-9][0-9]' AND substr(revoked_at, 20) = '+07:00')),
   revoked_by               TEXT REFERENCES users (id),
   revoke_reason            TEXT CHECK (revoke_reason IS NULL OR length(revoke_reason) BETWEEN 10 AND 500),
 

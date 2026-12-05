@@ -25,6 +25,9 @@ const BERKAS_WAJIB = [
 ];
 const ABAIKAN = new Set(['node_modules', '.git', '.wrangler']);
 const EKSTENSI_TEKS = new Set(['.js', '.mjs', '.json', '.jsonc', '.md', '.html', '.css', '.sql', '.txt']);
+// D1 membatasi pola LIKE dan GLOB maksimal 50 byte (developers.cloudflare.com/d1/platform/limits).
+// SQLite lokal (uji otomatis) tidak punya batas ini, jadi pelanggarannya baru terlihat di D1 sungguhan.
+const BATAS_POLA_D1 = 50;
 const POLA_RAHASIA = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'kunci privat'],
   [/ghp_[A-Za-z0-9]{36}/, 'token GitHub'],
@@ -154,7 +157,8 @@ for (const h of halamanHtml) {
 }
 if (masalahFrontend.length) { masalahFrontend.forEach((m) => bad('Frontend: ' + m)); } else { ok('Frontend: ' + halamanHtml.length + ' halaman, tautan lokal, id skrip, dan aturan CSP sesuai.'); }
 
-// 7. Migrasi D1: penamaan berurutan, tanpa BLOB (PDF tidak boleh disimpan di D1), dan peringatan untuk perintah merusak
+// 7. Migrasi D1: penamaan berurutan, tanpa BLOB (PDF tidak boleh disimpan di D1), pola GLOB/LIKE sesuai batas D1,
+//    dan peringatan untuk perintah merusak
 const berkasMigrasi = berkas.filter((b) => relative(akar, b).startsWith('migrations') && extname(b) === '.sql').map((b) => basename(b)).sort();
 const masalahMigrasi = [];
 let nomorSebelumnya = -1;
@@ -165,9 +169,24 @@ for (const nama of berkasMigrasi) {
   nomorSebelumnya = Number(m[1]);
   const isi = readFileSync(join(akar, 'migrations', nama), 'utf8').replace(/--.*$/gm, '');
   if (/\bBLOB\b/i.test(isi)) { masalahMigrasi.push(nama + ': memuat kolom BLOB (PDF tidak boleh disimpan di D1)'); }
+  // Pola yang terlalu panjang tidak gagal saat tabel dibuat, tetapi saat baris ditulis ("LIKE or GLOB pattern too complex").
+  for (const pola of isi.matchAll(/\b(?:GLOB|LIKE)\s+'((?:[^']|'')*)'/gi)) {
+    const byte = Buffer.byteLength(pola[1].replace(/''/g, "'"), 'utf8');
+    if (byte > BATAS_POLA_D1) { masalahMigrasi.push(nama + ': pola GLOB/LIKE ' + byte + ' byte melebihi batas D1 (' + BATAS_POLA_D1 + ' byte); pecah menjadi pola pendek per bagian'); }
+  }
   if (/\bDROP\s+TABLE\b/i.test(isi)) { warn('Migrasi ' + nama + ' memuat DROP TABLE. Pastikan sudah ada backup (docs/BACKUP.md).'); }
 }
-if (masalahMigrasi.length) { masalahMigrasi.forEach((m) => bad('Migrasi: ' + m)); } else { ok('Migrasi: ' + berkasMigrasi.length + ' berkas berurutan, tanpa kolom BLOB.'); }
+if (masalahMigrasi.length) { masalahMigrasi.forEach((m) => bad('Migrasi: ' + m)); } else { ok('Migrasi: ' + berkasMigrasi.length + ' berkas berurutan, tanpa kolom BLOB, pola GLOB/LIKE dalam batas D1.'); }
+
+// 8. Kode Worker: pola dari parameter (LIKE ? atau GLOB ?) bisa melebihi batas 50 byte D1 bila diisi masukan pengguna.
+//    Uji lokal tidak menangkapnya. Gunakan instr(lower(kolom), lower(?)) untuk pencarian teks.
+const masalahKode = [];
+for (const b of berkas.filter((x) => relative(akar, x).startsWith('src') && ['.js', '.mjs'].includes(extname(x)))) {
+  if (/\b(?:LIKE|GLOB)\s+\?/i.test(readFileSync(b, 'utf8'))) {
+    masalahKode.push(relative(akar, b) + ': memakai LIKE/GLOB dengan parameter; D1 membatasi pola 50 byte. Pakai instr(lower(kolom), lower(?))');
+  }
+}
+if (masalahKode.length) { masalahKode.forEach((m) => bad('Kode: ' + m)); } else { ok('Kode: tidak ada LIKE/GLOB berparameter di src (batas pola D1 50 byte).'); }
 
 console.log('\nRINGKASAN: ' + jumlahGalat + ' galat, ' + jumlahPeringatan + ' peringatan.');
 process.exit(jumlahGalat ? 1 : 0);

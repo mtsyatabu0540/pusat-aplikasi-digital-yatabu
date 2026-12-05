@@ -185,10 +185,6 @@ export async function ambilDokumenDetail(env, documentId) {
   return { dokumen: dtoDokumen(d), versi: v.results.map(dtoVersi) };
 }
 
-function escapeLike(teks) {
-  return teks.replace(/[\\%_]/g, (c) => '\\' + c);
-}
-
 const SKEMA_CARI = {
   q: { tipe: 'string', maks: 100, label: 'Kata kunci' },
   status: { tipe: 'enum', nilai: STATUS_DOKUMEN, label: 'Status' },
@@ -213,10 +209,12 @@ export async function cariDokumen(env, query, opsi = {}) {
   const syarat = [];
   const param = [];
   if (p.q) {
-    const like = '%' + escapeLike(p.q) + '%';
+    // D1 membatasi pola LIKE/GLOB maksimal 50 byte, padahal kata kunci boleh sampai 100 karakter.
+    // Karena itu pencarian memakai instr(lower(kolom), lower(?)): tanpa batas pola, tanpa karakter khusus,
+    // dan % atau _ diperlakukan sebagai teks biasa. Huruf besar-kecil diabaikan (sama seperti sebelumnya).
     const kolom = ['d.document_number', 'd.title', 'd.signatory_1_name', 'd.signatory_2_name', 'd.document_id'];
-    let klausa = kolom.map((k) => `${k} LIKE ? ESCAPE '\\'`).join(' OR ');
-    kolom.forEach(() => param.push(like));
+    let klausa = kolom.map((k) => `instr(lower(${k}), lower(?)) > 0`).join(' OR ');
+    kolom.forEach(() => param.push(p.q));
     if (POLA_KODE_VERIFIKASI.test(p.q.toUpperCase())) {
       klausa += ' OR EXISTS (SELECT 1 FROM document_versions kv WHERE kv.document_pk = d.id AND kv.verification_code = ?)';
       param.push(p.q.toUpperCase());
