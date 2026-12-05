@@ -1,7 +1,3 @@
--- 0002_pengaturan_awal.sql
--- Nilai awal tabel settings. Tidak memuat nama orang: daftar penandatangan dan jabatan sengaja kosong
--- dan diisi saat migrasi data (Tahap 7) atau lewat halaman admin.
-
 INSERT INTO settings (key, value, description) VALUES
   ('schema.version', '1', 'Versi skema database.'),
   ('app.name', 'SISTEM VERIFIKASI DOKUMEN DIGITAL MTs YATABU', 'Nama sistem pada antarmuka.'),
@@ -21,3 +17,4 @@ INSERT INTO settings (key, value, description) VALUES
   ('document.signatory_names_2', '', 'Pilihan Penandatangan 2, dipisahkan titik koma. Kosong = teks bebas.'),
   ('document.signatory_titles_2', '', 'Pilihan Jabatan Penandatangan 2, dipisahkan titik koma. Kosong = teks bebas.'),
   ('disclaimer.text', 'Sistem ini digunakan untuk verifikasi metadata dan integritas dokumen. Sistem ini bukan layanan sertifikasi tanda tangan elektronik PSrE. Verifikasi ini tidak dengan sendirinya membuktikan identitas penandatangan atau keabsahan hukum tanda tangan.', 'Keterangan pada halaman verifikasi publik.');
+
