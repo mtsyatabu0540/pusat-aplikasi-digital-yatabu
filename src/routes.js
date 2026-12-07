@@ -3,7 +3,7 @@
 import { Router } from './router.js';
 import { tanganiHealth } from './health.js';
 import { tanganiVerifikasiPublik } from './verification.js';
-import { tanganiApiAdmin } from './documents.js';
+import { tanganiApiAdmin } from './admin.js';
 import { daftarModul } from '../modules/index.js';
 
 export function bangunRouter(modul = daftarModul) {

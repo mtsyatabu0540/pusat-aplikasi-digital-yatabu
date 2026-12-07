@@ -2,7 +2,7 @@
 
 ## Gambaran
 
-Satu Worker Cloudflare menyajikan berkas statis dari `public/` dan menjalankan API di `/api/*`. Metadata disimpan di D1 (binding `DB`), PDF di R2 (binding `BUCKET`). Halaman petugas dilindungi Cloudflare Access (Tahap 6). Halaman verifikasi publik tidak memerlukan login.
+Satu Worker Cloudflare menyajikan berkas statis dari `public/` dan menjalankan API di `/api/*`. Metadata disimpan di D1 (binding `DB`), PDF di R2 (binding `BUCKET`). Halaman petugas dilindungi Cloudflare Access dan setiap rute admin memeriksa token Access di backend (Tahap 6, lihat `AUTENTIKASI.md`). Halaman verifikasi publik tidak memerlukan login.
 
 ## Alur permintaan
 
@@ -25,8 +25,12 @@ Satu Worker Cloudflare menyajikan berkas statis dari `public/` dan menjalankan A
 | `src/cors.js` | CORS aman | Tahap 3 (selesai) |
 | `src/health.js` | `GET /api/health` | Tahap 3 (selesai) |
 | `src/utils.js` | Respons JSON standar, kode rujukan, waktu `+07:00` | Tahap 3 (selesai) |
-| `src/auth.js` | Validasi token Access, daftar akun, peran | Tahap 6 |
-| `src/documents.js` | API admin surat dan dokumen | Tahap 4 |
+| `src/auth.js` | `wajibLogin` (token Access, akun terdaftar, asal permintaan, laju) dan `wajibIzin` | Tahap 6 |
+| `src/akses.js` | Verifikasi JWT Cloudflare Access (RS256, issuer, audience, masa berlaku) dan penyimpanan kunci publik | Tahap 6 |
+| `src/peran.js` | Empat peran dan tabel izin. Satu-satunya tempat aturan hak akses | Tahap 6 |
+| `src/pembatas.js` | Pembatas laju di memori (lapisan tambahan, bukan batas global) | Tahap 6 |
+| `src/admin.js` | API admin: daftar aksi, izin tiap aksi, dan penjalan aksi | Tahap 6 |
+| `src/documents.js` | Hanya meneruskan ke `src/admin.js` (dipertahankan agar impor lama tetap berfungsi) | Tahap 6 |
 | `src/verification.js` | Verifikasi publik | Tahap 9 |
 | `modules/index.js` | Daftar modul | Tahap 3 (selesai) |
 | `modules/<nama>/` | Modul tambahan (tte, administrasi, sdm, akademik) | Tahap 7 dan 12 |
@@ -57,7 +61,7 @@ Bentuk ini sengaja sama dengan sistem Apps Script lama agar kode klien lama muda
 |---|---|---|
 | `GET /api/health` | Status Worker dan binding. 200 bila semua binding yang dikonfigurasi sehat, 503 bila ada yang `galat` | Selesai |
 | `GET /api/public/verify?id=...` | Verifikasi publik. Status: `VALID`, `DICABUT`, `TIDAK_DITEMUKAN`, `TIDAK_DAPAT_DIVERIFIKASI`, `INTEGRITAS_TIDAK_SESUAI` | Selalu `TIDAK_DAPAT_DIVERIFIKASI` (501) sampai Tahap 9 |
-| `POST /api/admin` | Badan `{ "action": "...", "payload": { } }` | Selalu 501 sampai Tahap 6 dan 4 |
+| `POST /api/admin` | Badan `{ "action": "...", "payload": { } }`. Wajib token Access sah dan akun aktif. Daftar aksi dan izinnya ada di `AUTENTIKASI.md` | 401 tanpa login, 403 bila peran tidak berhak. Unggah PDF dan stempel QR belum ada (tahap berikutnya) |
 
 Kode galat:
 
@@ -71,7 +75,10 @@ Kode galat:
 | `PERMINTAAN_TERLALU_BESAR` | 413 | Badan melebihi 20.000 byte |
 | `INPUT_TIDAK_VALID` | 422 | Validasi gagal, rincian per field |
 | `ORIGIN_DITOLAK` | 403 | Preflight dari origin yang tidak terdaftar |
-| `AUTENTIKASI_BELUM_TERSEDIA` | 501 | Rute admin ditutup sampai Tahap 6 |
+| `AUTENTIKASI_DIPERLUKAN`, `TOKEN_TIDAK_VALID` | 401 | Tidak ada token Access, atau token tidak sah (alasan rinci hanya di log Worker) |
+| `AKUN_TIDAK_TERDAFTAR`, `AKSES_DITOLAK`, `ORIGIN_DITOLAK` | 403 | Email tidak terdaftar atau nonaktif, peran tidak berhak, atau asal permintaan tidak diizinkan |
+| `TERLALU_BANYAK_PERMINTAAN` | 429 | Batas laju terlampaui (header `Retry-After`) |
+| `AKSES_BELUM_DIKONFIGURASI`, `AKSES_TIDAK_DAPAT_DIVERIFIKASI` | 503 | `TEAM_DOMAIN` atau `POLICY_AUD` belum benar, atau kunci publik Access tidak dapat diambil (gagal tertutup) |
 | `BELUM_DIIMPLEMENTASIKAN` | 501 | Fitur dikerjakan di tahap berikutnya |
 | `BINDING_GALAT` | 503 | D1 atau R2 tidak merespons |
 | `GALAT_INTERNAL` | 500 | Kesalahan tak terduga. Hanya kode rujukan yang diberikan |
@@ -82,7 +89,7 @@ Kode galat data dan penyimpanan (Tahap 5):
 |---|---|---|
 | `DB_BELUM_DIKONFIGURASI`, `BUCKET_BELUM_DIKONFIGURASI` | 503 | Binding D1 atau R2 belum dikonfigurasi |
 | `DOKUMEN_TIDAK_DITEMUKAN`, `VERSI_TIDAK_DITEMUKAN`, `PENGGUNA_TIDAK_DITEMUKAN`, `SETELAN_TIDAK_DITEMUKAN`, `BERKAS_TIDAK_DITEMUKAN` | 404 | Data atau berkas tidak ada |
-| `NOMOR_SURAT_SUDAH_ADA`, `EMAIL_SUDAH_ADA`, `REVISI_SEDANG_BERJALAN`, `STATUS_TIDAK_SESUAI`, `TIDAK_ADA_DRAF`, `BERKAS_BELUM_LENGKAP`, `ADMIN_TERAKHIR`, `DRAF_BERUBAH` | 409 | Konflik dengan keadaan data saat ini |
+| `NOMOR_SURAT_SUDAH_ADA`, `EMAIL_SUDAH_ADA`, `REVISI_SEDANG_BERJALAN`, `STATUS_TIDAK_SESUAI`, `TIDAK_ADA_DRAF`, `BERKAS_BELUM_LENGKAP`, `SUPER_ADMIN_TERAKHIR`, `UBAH_DIRI_SENDIRI`, `DRAF_BERUBAH` | 409 | Konflik dengan keadaan data saat ini |
 | `ATURAN_DILANGGAR` | 409 | Aturan database menolak perubahan (pesan aman dari trigger) |
 | `DATA_TIDAK_VALID`, `DATA_TIDAK_LENGKAP` | 422 | Data melanggar aturan database |
 | `JENIS_BERKAS_TIDAK_DIDUKUNG` | 415 | Tipe konten bukan PDF |
@@ -97,7 +104,7 @@ Bawaan hanya same-origin: tidak ada header CORS. Origin lain didaftarkan di vari
 - Hanya `https`, atau `http` untuk `localhost`.
 - Metode: `GET, POST, OPTIONS`. Header: `Content-Type`. Tanpa kredensial lintas origin.
 - Preflight dari origin yang tidak terdaftar dijawab 403.
-- Perlindungan CSRF untuk rute admin ditambahkan di Tahap 6.
+- Perlindungan CSRF rute admin: metode yang mengubah data hanya diterima dari origin yang sama (atau yang terdaftar di `CORS_ORIGINS`), ditambah badan wajib `application/json` dan CORS tanpa kredensial.
 
 ## Validasi request
 
@@ -162,7 +169,7 @@ export const daftarModul = [tte];
 ## Aturan keamanan
 
 - Tidak ada rahasia, token, atau kata sandi di repo. Rahasia diatur lewat dashboard Cloudflare atau `.dev.vars` lokal.
-- Setiap rute admin memerlukan autentikasi dan otorisasi. Sampai Tahap 6 selesai, `wajibLogin` menolak semuanya.
+- Setiap rute admin wajib memanggil `wajibLogin` dan memeriksa izin lewat `wajibIzin` (di `src/admin.js`, izin tiap aksi tercantum di daftar `AKSI`). `npm run periksa` menandai modul yang mendaftarkan rute tanpa `wajibLogin`, kecuali diberi komentar `RUTE-PUBLIK`.
 - Bucket R2 tidak dibuka publik. PDF hanya dilayani lewat Worker.
 - Verifikasi publik gagal tertutup: tidak pernah menjawab `VALID` kecuali semua pemeriksaan lolos.
 - Setiap perubahan data penting dicatat di audit log (Tahap 4 dan 5).

@@ -9,6 +9,7 @@ Folder ini berisi berkas SQL yang dijalankan berurutan oleh Wrangler.
 | `0003_pemicu_inti.sql` | Log audit tambah-saja, pengguna tidak dihapus |
 | `0100_dokumen.sql` | Tabel `documents`, `document_versions`, indeks pencarian, indeks parsial |
 | `0101_pemicu_dokumen.sql` | Aturan status, versi, dan berkas di tingkat database |
+| `0200_peran_pengguna.sql` | Peran pengguna menjadi `SUPER_ADMIN`, `ADMIN`, `OPERATOR`, `VIEWER` (tabel `users` dibuat ulang), versi skema menjadi 2 |
 
 ## Aturan penamaan
 

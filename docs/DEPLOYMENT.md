@@ -58,17 +58,17 @@ Rahasia (misalnya kunci tanda tangan baris pada Tahap 7) diatur di dashboard: Wo
 
 ## 7. Migrasi database dan R2
 
-Skema dibuat oleh lima berkas di `migrations/`. **Migrasi tidak berjalan otomatis saat deploy.** Jalankan dari komputer yang sudah `wrangler login`:
+Skema dibuat oleh enam berkas di `migrations/` (`0001` sampai `0200`). **Migrasi tidak berjalan otomatis saat deploy.** Jalankan dari komputer yang sudah `wrangler login`:
 
 ```
 npm run d1:migrasi:produksi
 ```
 
-Setelah itu `/api/health` harus menampilkan `"skema":{"status":"siap","versi":"1"}`. Selama masih `belum_dimigrasi`, layanan dilaporkan `sebagian`. Panduan lengkap (termasuk cara lewat dashboard, pengaturan bucket R2 yang privat, dan uji pada D1 dan R2 asli) ada di `docs/DATABASE_R2.md`. Backup ada di `docs/BACKUP.md`.
+Setelah itu `/api/health` harus menampilkan `"skema":{"status":"siap","versi":"2"}` (versi 2 berarti migrasi `0200` sudah terterap; sebelum Tahap 6 nilainya 1). Selama masih `belum_dimigrasi`, layanan dilaporkan `sebagian`. Panduan lengkap (termasuk cara lewat dashboard, pengaturan bucket R2 yang privat, dan uji pada D1 dan R2 asli) ada di `docs/DATABASE_R2.md`. Backup ada di `docs/BACKUP.md`.
 
 ## 8. Cloudflare Access
 
-Dipasang pada Tahap 6: aplikasi Access untuk jalur `/dashboard` dan `/api/admin`, kebijakan Allow berdasarkan email, dan validasi token di `src/auth.js`. Sampai saat itu rute admin ditutup oleh kode (`wajibLogin` selalu menolak), tetapi halaman `/dashboard` hanya kerangka tanpa data.
+Panduan lengkap ada di `docs/AUTENTIKASI.md`: Google sebagai penyedia identitas, aplikasi Access untuk jalur `/dashboard*` dan `/api/admin*`, kebijakan Allow berdasarkan email, mengisi `POLICY_AUD` di `wrangler.jsonc`, membuat Super Admin pertama, dan panduan uji login. Selama `POLICY_AUD` kosong, semua rute admin menjawab 503 (gagal tertutup).
 
 ## 9. Kembali ke versi sebelumnya
 

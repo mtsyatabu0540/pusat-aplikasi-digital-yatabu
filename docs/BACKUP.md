@@ -59,6 +59,8 @@ rclone copy r2:yatabu-dokumen cadangan/r2 --checksum --progress
 
 ### 2.2 Memverifikasi salinan terhadap hash di D1
 
+Jalankan perintah pertama di **Command Prompt (cmd)**, bukan Windows PowerShell. Tanda `>` di PowerShell menyimpan berkas sebagai UTF-16, dan skrip verifikasi gagal membaca JSON dengan pesan `Unexpected token '\ufffd'`. Bila terlanjur memakai PowerShell, gunakan `| Out-File -Encoding ascii cadangan/penunjuk-berkas.json` sebagai pengganti `>`.
+
 ```
 npx wrangler d1 execute yatabu-db --remote --json --command "SELECT original_object_key, original_sha256, final_object_key, final_sha256 FROM document_versions" > cadangan/penunjuk-berkas.json
 node scripts/verifikasi-cadangan.mjs --json cadangan/penunjuk-berkas.json --folder cadangan/r2

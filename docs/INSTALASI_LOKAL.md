@@ -8,6 +8,10 @@ Pengembangan lokal tidak wajib. Produksi dapat dikelola dari GitHub lewat browse
 - Node.js 20 atau lebih baru (versi LTS)
 - Akun Cloudflare. Perintah `wrangler login` hanya diperlukan untuk perintah yang terhubung ke Cloudflare, bukan untuk mode lokal.
 
+## Catatan tentang login
+
+Login petugas memakai Cloudflare Access, yang hanya ada di alamat produksi. Di komputer sendiri (`npm run dev`), rute admin menjawab 401 atau 503 karena tidak ada token Access. Ini disengaja: tidak ada pintu pintas untuk melewati login. Logika login diuji otomatis lewat `npm test` memakai token uji.
+
 ## Langkah
 
 1. Ambil kode. Repo bersifat Private, jadi login GitHub atau gunakan token pribadi Anda dan jangan membagikannya.

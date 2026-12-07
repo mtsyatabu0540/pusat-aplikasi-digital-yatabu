@@ -19,8 +19,8 @@ const { GalatAplikasi } = await import('../src/errors.js');
 async function siapkan() {
   const DB = buatD1Sqlite();
   const env = { DB };
-  const admin = await buatPengguna(env, { email: 'Admin@Contoh.id', nama: 'Admin Uji', peran: 'ADMIN' }, PELAKU_SISTEM, 'REF00001');
-  const petugas = await buatPengguna(env, { email: 'petugas@contoh.id', nama: 'Petugas Uji', peran: 'PETUGAS' }, PELAKU_SISTEM, 'REF00002');
+  const admin = await buatPengguna(env, { email: 'Admin@Contoh.id', nama: 'Admin Uji', peran: 'SUPER_ADMIN' }, PELAKU_SISTEM, 'REF00001');
+  const petugas = await buatPengguna(env, { email: 'petugas@contoh.id', nama: 'Petugas Uji', peran: 'OPERATOR' }, PELAKU_SISTEM, 'REF00002');
   return { env, DB, admin: pelakuDari(admin), petugas: pelakuDari(petugas), adminDto: admin };
 }
 
@@ -52,7 +52,7 @@ test('skema: migrasi menghasilkan lima tabel, pengaturan awal, dan status siap',
   const DB = buatD1Sqlite();
   const tabel = DB.mentah.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((b) => b.name);
   assert.deepEqual(tabel, ['audit_logs', 'document_versions', 'documents', 'settings', 'users']);
-  assert.deepEqual(await periksaSkema(DB), { status: 'siap', versi: '1' });
+  assert.deepEqual(await periksaSkema(DB), { status: 'siap', versi: '2' });
   assert.equal(DB.mentah.prepare("SELECT value FROM settings WHERE key = 'document.categories'").get().value.split(';').length, 22);
   assert.equal(DB.mentah.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(DB.mentah.prepare("SELECT COUNT(*) n FROM pragma_table_info('document_versions') WHERE upper(type) = 'BLOB'").get().n, 0, 'tidak boleh ada kolom BLOB (PDF tidak disimpan di D1)');
@@ -65,7 +65,7 @@ test('skema: database kosong dilaporkan belum dimigrasi', { skip: lewati }, asyn
 // ---------- Pengguna ----------
 test('pengguna: menambah, membaca, mengubah, dan daftar', { skip: lewati }, async () => {
   const { env, admin } = await siapkan();
-  const baru = await buatPengguna(env, { email: ' Guru@Contoh.ID ', nama: 'Guru Satu', peran: 'PETUGAS' }, admin, 'R1');
+  const baru = await buatPengguna(env, { email: ' Guru@Contoh.ID ', nama: 'Guru Satu', peran: 'OPERATOR' }, admin, 'R1');
   assert.equal(baru.email, 'guru@contoh.id');
   assert.equal(baru.aktif, true);
   assert.equal((await ambilPengguna(env, baru.id)).nama, 'Guru Satu');
@@ -95,15 +95,15 @@ test('pengguna: data tidak valid ditolak dengan galat yang jelas', { skip: lewat
   assert.equal(e.status, 422);
 });
 
-test('pengguna: alamat Gmail dengan titik atau plus dianggap sama dan ADMIN terakhir dilindungi', { skip: lewati }, async () => {
+test('pengguna: alamat Gmail dengan titik atau plus dianggap sama dan SUPER_ADMIN terakhir dilindungi', { skip: lewati }, async () => {
   const { env, admin, adminDto } = await siapkan();
-  await buatPengguna(env, { email: 'budi.santoso@gmail.com', nama: 'Budi', peran: 'PETUGAS' }, admin);
-  const e = await galatDari(buatPengguna(env, { email: 'budisantoso+x@gmail.com', nama: 'Budi 2', peran: 'PETUGAS' }, admin));
+  await buatPengguna(env, { email: 'budi.santoso@gmail.com', nama: 'Budi', peran: 'OPERATOR' }, admin);
+  const e = await galatDari(buatPengguna(env, { email: 'budisantoso+x@gmail.com', nama: 'Budi 2', peran: 'OPERATOR' }, admin));
   assert.equal(e.kode, 'EMAIL_SUDAH_ADA');
   const terakhir = await galatDari(ubahPengguna(env, adminDto.id, { aktif: false }, admin));
-  assert.equal(terakhir.kode, 'ADMIN_TERAKHIR');
-  const turun = await galatDari(ubahPengguna(env, adminDto.id, { peran: 'PETUGAS' }, admin));
-  assert.equal(turun.kode, 'ADMIN_TERAKHIR');
+  assert.equal(terakhir.kode, 'SUPER_ADMIN_TERAKHIR');
+  const turun = await galatDari(ubahPengguna(env, adminDto.id, { peran: 'OPERATOR' }, admin));
+  assert.equal(turun.kode, 'SUPER_ADMIN_TERAKHIR');
 });
 
 // ---------- Pengaturan ----------

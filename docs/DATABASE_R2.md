@@ -99,7 +99,7 @@ npm run d1:migrasi:produksi
 
 Wrangler menampilkan daftar migrasi yang akan dijalankan. Setujui. Wrangler mencatat migrasi yang sudah berjalan, sehingga aman diulang.
 
-**Cara B (tanpa komputer, lewat konsol D1):** buka tab **Console**, lalu tempel isi berkas dari folder `migrations/` **berurutan** dan jalankan satu per satu: `0001_inti.sql`, `0002_pengaturan_awal.sql`, `0003_pemicu_inti.sql`, `0100_dokumen.sql`, `0101_pemicu_dokumen.sql`. Periksa tab **Tables** setelah tiap berkas. Catatan: saya belum menguji apakah konsol dashboard menerima pernyataan trigger (`CREATE TRIGGER ... BEGIN ... END`). Jika berkas `0003` atau `0101` ditolak di konsol, gunakan Cara A. Migrasi lewat konsol tidak tercatat oleh Wrangler, sehingga `npm run d1:migrasi:produksi` sesudahnya akan mencoba menjalankan ulang semuanya dan gagal.
+**Cara B (tanpa komputer, lewat konsol D1):** buka tab **Console**, lalu tempel isi berkas dari folder `migrations/` **berurutan** dan jalankan satu per satu: `0001_inti.sql`, `0002_pengaturan_awal.sql`, `0003_pemicu_inti.sql`, `0100_dokumen.sql`, `0101_pemicu_dokumen.sql`, `0200_peran_pengguna.sql`. Periksa tab **Tables** setelah tiap berkas. Catatan: saya belum menguji apakah konsol dashboard menerima pernyataan trigger (`CREATE TRIGGER ... BEGIN ... END`). Jika berkas `0003`, `0101`, atau `0200` ditolak di konsol, gunakan Cara A (`0200` memakai `PRAGMA defer_foreign_keys`, yang juga belum saya uji di konsol). Migrasi lewat konsol tidak tercatat oleh Wrangler, sehingga `npm run d1:migrasi:produksi` sesudahnya akan mencoba menjalankan ulang semuanya dan gagal.
 
 ### 4.3 Membuat dan mengamankan bucket R2
 
@@ -119,7 +119,7 @@ Dashboard, **Workers & Pages**, Worker `digital`, **Settings**, **Bindings**. Ha
 Buka `https://digital.mtsyatabu.workers.dev/api/health`. Hasil yang diharapkan:
 
 ```
-"binding":{"DB":{"status":"terhubung"},"BUCKET":{"status":"terhubung"}},"skema":{"status":"siap","versi":"1"}
+"binding":{"DB":{"status":"terhubung"},"BUCKET":{"status":"terhubung"}},"skema":{"status":"siap","versi":"2"}
 ```
 
 | Yang terlihat | Artinya |

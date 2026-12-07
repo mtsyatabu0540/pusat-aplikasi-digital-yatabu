@@ -13,8 +13,9 @@ Fondasi proyek (Tahap 3). Kerangka berjalan, tetapi fitur belum diisi:
 | Routing, penanganan galat, validasi request, respons JSON standar, CORS | Selesai |
 | `/api/health` dengan pemeriksaan binding D1 (`DB`) dan R2 (`BUCKET`) | Selesai |
 | Halaman beranda, login, dashboard dasar, dan verifikasi publik | Selesai (tampilan). Isinya menyusul bertahap |
-| Autentikasi admin | Belum (Tahap 6). Sementara ditutup |
-| API admin surat dan dokumen | Belum (Tahap 4) |
+| Autentikasi dan otorisasi admin (Cloudflare Access + Google, empat peran, backend memeriksa token dan izin) | Kode dan uji otomatis selesai (Tahap 6). Login sungguhan baru terbukti setelah Anda menjalankan panduan uji: `docs/AUTENTIKASI.md` |
+| Dashboard pengguna (`/dashboard/pengguna`) | Selesai (Tahap 6) |
+| API admin surat, pengguna, pengaturan, dan audit (metadata, tanpa unggah PDF) | Selesai (Tahap 6). Unggah PDF dan stempel QR menyusul |
 | Database D1 (5 tabel, indeks, aturan di database) dan penyimpanan R2 (kode, migrasi, uji) | Selesai (Tahap 5). Migrasi dijalankan pemilik: `docs/DATABASE_R2.md` |
 | Verifikasi publik | Belum (Tahap 9). Sementara tidak pernah menjawab VALID |
 

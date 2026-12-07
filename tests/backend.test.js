@@ -247,11 +247,11 @@ test('integrasi: metode salah memberi 405 dengan header Allow', async () => {
   assert.equal(r.json.kode, 'METODE_TIDAK_DIIZINKAN');
 });
 
-test('integrasi: API admin ditutup (gagal tertutup) walau badan permintaan salah', async () => {
+test('integrasi: API admin menolak permintaan tanpa login walau badan permintaan salah', async () => {
   for (const badan of ['{"action":"daftarSurat"}', 'bukan json', '']) {
     const r = await panggil('POST', '/api/admin', { headers: { 'content-type': 'application/json' }, badan });
-    assert.equal(r.status, 501);
-    assert.equal(r.json.kode, 'AUTENTIKASI_BELUM_TERSEDIA');
+    assert.equal(r.status, 401);
+    assert.equal(r.json.kode, 'AUTENTIKASI_DIPERLUKAN');
   }
 });
 

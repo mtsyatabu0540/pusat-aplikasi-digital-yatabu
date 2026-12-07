@@ -33,6 +33,7 @@
         <h2>Menu</h2>
         <ul>
           <li><a href="/dashboard" aria-current="page">Ringkasan</a></li>
+          <li id="menu-pengguna" hidden><a href="/dashboard/pengguna">Pengguna</a></li>
           <li><span class="nonaktif">Dokumen dan TTE <span class="badge">Segera</span></span></li>
           <li><span class="nonaktif">Administrasi <span class="badge">Segera</span></span></li>
           <li><span class="nonaktif">SDM <span class="badge">Segera</span></span></li>
@@ -41,7 +42,19 @@
       </aside>
       <div>
         <h1>Dashboard</h1>
-        <div class="catatan">Dashboard petugas belum tersedia. Halaman ini hanya kerangka dan tidak memuat data surat. Akses akan dilindungi Cloudflare Access pada Tahap 6.</div>
+        <div class="catatan">Halaman ini hanya dapat dibuka petugas yang masuk lewat Cloudflare Access. Fitur dokumen dan TTE menyusul pada tahap berikutnya.</div>
+        <section class="kartu akun" aria-labelledby="judul-akun">
+          <h2 id="judul-akun">Akun Anda</h2>
+          <p id="pesan-akun" class="galat-teks" role="alert" hidden></p>
+          <dl class="rincian">
+            <div><dt>Nama</dt><dd id="nilai-akun-nama">-</dd></div>
+            <div><dt>Email</dt><dd id="nilai-akun-email">-</dd></div>
+            <div><dt>Peran</dt><dd id="nilai-akun-peran">-</dd></div>
+            <div><dt>Login terakhir</dt><dd id="nilai-akun-login">-</dd></div>
+          </dl>
+          <p class="kecil">Tombol yang tidak tersedia untuk peran Anda disembunyikan, tetapi pembatasan yang sebenarnya dilakukan di server.</p>
+          <p><button id="tombol-keluar" class="tombol tombol-garis-gelap" type="button">Keluar</button></p>
+        </section>
         <div class="grid grid-2">
           <article class="kartu"><div class="label-kecil">Status layanan</div><div id="nilai-layanan" class="stat-nilai" data-status="memeriksa" role="status">Memeriksa...</div><p>Hasil pemeriksaan <code>/api/health</code>.</p></article>
           <article class="kartu"><div class="label-kecil">Waktu server</div><div id="nilai-waktu" class="stat-nilai">-</div><p>Zona waktu Asia/Jakarta.</p></article>
@@ -59,6 +72,7 @@
     </div>
   </footer>
   <script src="/assets/common.js" defer></script>
+  <script src="/assets/admin.js" defer></script>
   <script src="/assets/dashboard.js" defer></script>
 </body>
 </html>

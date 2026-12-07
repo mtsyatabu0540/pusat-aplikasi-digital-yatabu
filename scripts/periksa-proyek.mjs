@@ -21,7 +21,10 @@ const BERKAS_WAJIB = [
   'tests/data.test.js', 'tests/penyimpanan.test.js', 'tests/skenario.js', 'tests/skenario.test.js', 'tests/cadangan.test.js',
   'tests/helpers/d1-sqlite.js', 'tests/helpers/r2-palsu.js', 'tests/helpers/pdf-uji.js',
   'scripts/uji-lokal.mjs', 'scripts/verifikasi-cadangan.mjs', 'docs/DATABASE_R2.md', 'docs/BACKUP.md',
-  'docs/ARSITEKTUR.md', 'docs/INSTALASI_LOKAL.md', 'docs/DEPLOYMENT.md'
+  'docs/ARSITEKTUR.md', 'docs/INSTALASI_LOKAL.md', 'docs/DEPLOYMENT.md',
+  'src/admin.js', 'src/akses.js', 'src/peran.js', 'src/pembatas.js', 'migrations/0200_peran_pengguna.sql',
+  'public/dashboard/pengguna.html', 'public/assets/admin.js', 'public/assets/pengguna.js',
+  'tests/auth.test.js', 'tests/migrasi-peran.test.js', 'tests/helpers/access-palsu.js', 'docs/AUTENTIKASI.md'
 ];
 const ABAIKAN = new Set(['node_modules', '.git', '.wrangler']);
 const EKSTENSI_TEKS = new Set(['.js', '.mjs', '.json', '.jsonc', '.md', '.html', '.css', '.sql', '.txt']);
@@ -106,6 +109,14 @@ try {
   else { ok('database_id D1 sudah diisi.'); }
   if (!r2) { bad('Binding R2 "BUCKET" tidak ada.'); } else { ok('Binding R2 "BUCKET" ada (bucket: ' + r2.bucket_name + ').'); }
   if (w.vars && String(w.vars.CORS_ORIGINS || '').includes('*')) { bad('CORS_ORIGINS tidak boleh memuat "*".'); }
+  // Cloudflare Access (Tahap 6): TEAM_DOMAIN wajib berbentuk <tim>.cloudflareaccess.com. POLICY_AUD wajib diisi agar login berfungsi.
+  const tim = String((w.vars && w.vars.TEAM_DOMAIN) || '').trim().replace(/^https:\/\//, '').replace(/\/+$/, '');
+  if (!/^[a-z0-9][a-z0-9-]{0,62}\.cloudflareaccess\.com$/i.test(tim)) { bad('wrangler.jsonc: vars.TEAM_DOMAIN harus berbentuk <nama-tim>.cloudflareaccess.com.'); }
+  else { ok('TEAM_DOMAIN Access terisi (' + tim + ').'); }
+  const aud = String((w.vars && w.vars.POLICY_AUD) || '').trim();
+  if (!aud) { warn('vars.POLICY_AUD masih kosong. Selama kosong, semua rute admin menjawab 503. Isi dengan AUD tag aplikasi Access (docs/AUTENTIKASI.md).'); }
+  else if (!/^[A-Za-z0-9]{32,128}$/.test(aud)) { bad('wrangler.jsonc: vars.POLICY_AUD bentuknya tidak sah (harus 32 sampai 128 huruf atau angka).'); }
+  else { ok('POLICY_AUD Access terisi.'); }
 } catch (e) {
   bad('wrangler.jsonc tidak dapat dibaca: ' + e.message);
 }
@@ -187,6 +198,16 @@ for (const b of berkas.filter((x) => relative(akar, x).startsWith('src') && ['.j
   }
 }
 if (masalahKode.length) { masalahKode.forEach((m) => bad('Kode: ' + m)); } else { ok('Kode: tidak ada LIKE/GLOB berparameter di src (batas pola D1 50 byte).'); }
+
+// 9. Modul: setiap rute modul wajib memanggil wajibLogin kecuali sengaja publik (tandai dengan komentar "RUTE-PUBLIK").
+const berkasModul = berkas.filter((x) => /^modules\/[^/]+\/.+\.m?js$/.test(relative(akar, x).replace(/\\/g, '/')));
+const tanpaLogin = [];
+for (const b of berkasModul) {
+  const isi = readFileSync(b, 'utf8');
+  if (/\btangani\s*:/.test(isi) && !/\bwajibLogin\b/.test(isi) && !/RUTE-PUBLIK/.test(isi)) { tanpaLogin.push(relative(akar, b)); }
+}
+if (tanpaLogin.length) { tanpaLogin.forEach((m) => bad('Modul ' + m + ' mendaftarkan rute tetapi tidak memanggil wajibLogin (beri komentar RUTE-PUBLIK bila memang publik).')); }
+else { ok('Modul: semua rute memanggil wajibLogin atau ditandai publik.'); }
 
 console.log('\nRINGKASAN: ' + jumlahGalat + ' galat, ' + jumlahPeringatan + ' peringatan.');
 process.exit(jumlahGalat ? 1 : 0);

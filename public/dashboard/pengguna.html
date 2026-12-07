@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Pengelolaan pengguna Pusat Aplikasi Digital MTs Yatabu.">
+  <meta name="theme-color" content="#0a2e22">
+  <title>Pengguna | MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/">Beranda</a>
+        <a href="/verification">Verifikasi Dokumen</a>
+        <a href="/dashboard" aria-current="page">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="isi" class="wadah">
+    <div class="dash">
+      <aside class="samping" aria-label="Menu dashboard">
+        <h2>Menu</h2>
+        <ul>
+          <li><a href="/dashboard">Ringkasan</a></li>
+          <li><a href="/dashboard/pengguna" aria-current="page">Pengguna</a></li>
+          <li><span class="nonaktif">Dokumen dan TTE <span class="badge">Segera</span></span></li>
+        </ul>
+      </aside>
+      <div>
+        <h1>Pengguna</h1>
+        <p id="pesan-pengguna" class="catatan" role="status" hidden></p>
+        <section id="kartu-tambah" class="kartu" aria-labelledby="judul-tambah" hidden>
+          <h2 id="judul-tambah">Tambah petugas</h2>
+          <p class="kecil">Email harus sama dengan akun Google petugas dan juga sudah diizinkan di kebijakan Cloudflare Access. Akun baru langsung aktif.</p>
+          <form id="form-tambah" class="baris-form" autocomplete="off" novalidate>
+            <label class="isian">Email
+              <input id="isian-email" name="email" type="email" required maxlength="254" autocomplete="off">
+            </label>
+            <label class="isian">Nama
+              <input id="isian-nama" name="nama" type="text" required maxlength="120" autocomplete="off">
+            </label>
+            <label class="isian">Peran
+              <select id="isian-peran" name="peran" required>
+                <option value="VIEWER">Viewer</option>
+                <option value="OPERATOR">Operator</option>
+                <option value="ADMIN">Admin</option>
+                <option value="SUPER_ADMIN">Super Admin</option>
+              </select>
+            </label>
+            <button id="tombol-tambah" class="tombol tombol-hijau" type="submit">Tambah</button>
+          </form>
+        </section>
+        <section class="kartu" aria-labelledby="judul-daftar">
+          <h2 id="judul-daftar">Daftar pengguna</h2>
+          <p id="keterangan-daftar" class="kecil" role="status">Memuat daftar...</p>
+          <div class="tabel-bungkus">
+            <table class="tabel">
+              <caption class="sr-only">Daftar pengguna, peran, dan status</caption>
+              <thead>
+                <tr><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Login terakhir</th></tr>
+              </thead>
+              <tbody id="badan-pengguna"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="kartu" aria-labelledby="judul-peran">
+          <h2 id="judul-peran">Hak akses tiap peran</h2>
+          <ul class="daftar-peran">
+            <li><strong>Viewer</strong>: melihat dokumen.</li>
+            <li><strong>Operator</strong>: Viewer, ditambah membuat, mengubah, menerbitkan, dan merevisi dokumen.</li>
+            <li><strong>Admin</strong>: Operator, ditambah mencabut dokumen, melihat pengaturan dan log audit, serta melihat daftar pengguna.</li>
+            <li><strong>Super Admin</strong>: Admin, ditambah mengelola pengguna.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/admin.js" defer></script>
+  <script src="/assets/pengguna.js" defer></script>
+</body>
+</html>
