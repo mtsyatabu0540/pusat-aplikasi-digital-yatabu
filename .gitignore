@@ -33,3 +33,6 @@ Thumbs.db
 *.log
 npm-debug.log*
 coverage/
+
+# Berkas SQL lokal berisi email petugas (perintah membuat Super Admin pertama). Jangan di-commit.
+bootstrap-*.sql
