@@ -14,7 +14,7 @@
     "test": "node --test",
     "d1:migrasi:lokal": "wrangler d1 migrations apply yatabu-db --local",
     "uji:lokal": "wrangler d1 migrations apply yatabu-db --local --persist-to .wrangler/uji && node scripts/uji-lokal.mjs",
-    "d1:migrasi:produksi": "wrangler d1 migrations apply yatabu-db --remote"
+    "d1:migrasi:produksi": "wrangler d1 migrations apply yatabu-db --remote",
     "vendor:salin": "node scripts/salin-vendor.mjs"
   },
   "devDependencies": {
