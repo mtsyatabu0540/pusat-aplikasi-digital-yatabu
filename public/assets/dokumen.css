@@ -1,0 +1,47 @@
+/* Gaya tambahan halaman Dokumen dan TTE (daftar dokumen dan formulir penerbitan). Melengkapi styles.css. */
+.dk-bidang { display: grid; gap: 4px; margin: 0 0 14px; }
+.dk-bidang label, .dk-label { font-weight: 600; }
+.dk-bidang input[type="text"], .dk-bidang input[type="number"], .dk-bidang select, .dk-bidang textarea, .dk-cari input, .dk-cari select, .dk-dialog textarea {
+  width: 100%; box-sizing: border-box; padding: 9px 10px; font: inherit; color: #1b2b24; background: #fff; border: 1px solid #aebbb4; border-radius: 6px;
+}
+.dk-bidang input:focus-visible, .dk-bidang select:focus-visible, .dk-bidang textarea:focus-visible, .dk-kotak-qr:focus-visible { outline: 3px solid #1f7a55; outline-offset: 1px; }
+.dk-bidang input[aria-invalid="true"], .dk-bidang textarea[aria-invalid="true"] { border-color: #b3261e; }
+.dk-galat { color: #b3261e; min-height: 1em; font-size: .9em; }
+.dk-dua { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.dk-langkah { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
+.dk-langkah li { padding: 6px 12px; border-radius: 999px; background: #e7eeea; color: #34463d; font-size: .9em; }
+.dk-langkah li[aria-current="step"] { background: #0a2e22; color: #fff; font-weight: 600; }
+.dk-pilihan { display: grid; gap: 8px; margin: 8px 0 14px; }
+.dk-pilihan label { display: flex; gap: 8px; align-items: flex-start; }
+.dk-opsi-qr { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.dk-pratinjau { margin: 12px 0; overflow: auto; max-width: 100%; }
+.dk-bungkus { position: relative; display: inline-block; line-height: 0; border: 1px solid #aebbb4; background: #fff; }
+.dk-bungkus canvas { display: block; }
+.dk-kotak-qr {
+  position: absolute; box-sizing: border-box; border: 2px dashed #0a6e46; background: rgba(31, 122, 85, .18); color: #0a2e22;
+  display: flex; align-items: center; justify-content: center; font: 700 14px/1 sans-serif; cursor: grab; touch-action: none; user-select: none;
+}
+.dk-kotak-qr:active { cursor: grabbing; }
+.dk-progres { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.dk-progres li { display: flex; gap: 10px; align-items: baseline; }
+.dk-tanda { display: inline-block; min-width: 1.4em; text-align: center; font-weight: 700; }
+.dk-progres li[data-status="selesai"] .dk-tanda { color: #0a6e46; }
+.dk-progres li[data-status="gagal"] .dk-tanda { color: #b3261e; }
+.dk-progres li[data-status="jalan"] .dk-tanda { color: #8a5a00; }
+.dk-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.dk-tabel-bungkus { overflow-x: auto; }
+.dk-tabel { width: 100%; border-collapse: collapse; font-size: .95em; }
+.dk-tabel th, .dk-tabel td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #d5ded9; vertical-align: top; }
+.dk-tabel th { background: #eef3f0; }
+.dk-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .85em; font-weight: 600; background: #e7eeea; color: #34463d; }
+.dk-status[data-status="ACTIVE"] { background: #d7f0e2; color: #0a4d31; }
+.dk-status[data-status="REVOKED"] { background: #f8d9d6; color: #7a1812; }
+.dk-status[data-status="DRAFT"] { background: #fdeccb; color: #6b4600; }
+.dk-cari { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; margin-bottom: 14px; }
+.dk-halaman { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.dk-dialog { max-width: min(860px, 94vw); width: 100%; border: 1px solid #aebbb4; border-radius: 10px; padding: 18px; color: #1b2b24; background: #fff; }
+.dk-dialog::backdrop { background: rgba(10, 30, 22, .55); }
+.dk-kode { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; word-break: break-all; }
+.dk-riwayat { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: .92em; }
+.dk-riwayat li { padding: 6px 0; border-bottom: 1px solid #e0e8e3; }
+@media (prefers-reduced-motion: no-preference) { .dk-langkah li { transition: background-color .2s; } }

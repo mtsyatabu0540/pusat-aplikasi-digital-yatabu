@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dokumen dan TTE QR Code Pusat Aplikasi Digital MTs Yatabu.">
+  <meta name="theme-color" content="#0a2e22">
+  <title>Daftar Dokumen | MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/dokumen.css">
+</head>
+<body>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/">Beranda</a>
+        <a href="/verification">Verifikasi Dokumen</a>
+        <a href="/dashboard" aria-current="page">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="isi" class="wadah">
+    <div class="dash">
+      <aside class="samping" aria-label="Menu dashboard">
+        <h2>Menu</h2>
+        <ul>
+          <li><a href="/dashboard">Ringkasan</a></li>
+          <li id="menu-pengguna" hidden><a href="/dashboard/pengguna">Pengguna</a></li>
+          <li><a href="/dashboard/dokumen" aria-current="page">Daftar Dokumen</a></li>
+          <li id="menu-dokumen-baru" hidden><a href="/dashboard/dokumen-baru">Dokumen Baru</a></li>
+          <li><span class="nonaktif">Administrasi <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">SDM <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">Akademik <span class="badge">Segera</span></span></li>
+        </ul>
+      </aside>
+      <div>
+        <h1 id="judul-halaman" tabindex="-1">Daftar dokumen</h1>
+        <p id="pesan-halaman" class="galat-teks" role="alert" hidden></p>
+        <p id="aksi-atas" class="dk-aksi" hidden><a class="tombol tombol-hijau" href="/dashboard/dokumen-baru">Dokumen baru</a></p>
+
+        <section class="kartu" aria-labelledby="judul-cari">
+          <h2 id="judul-cari">Cari dokumen</h2>
+          <form id="form-cari" class="dk-cari">
+            <div class="dk-bidang"><label for="cari-q">Kata kunci</label><input id="cari-q" type="text" maxlength="100" placeholder="Nomor, perihal, penandatangan, atau ID"></div>
+            <div class="dk-bidang"><label for="cari-status">Status</label><select id="cari-status"><option value="">Semua</option><option value="DRAFT">Draf</option><option value="ACTIVE">Aktif</option><option value="REVOKED">Dicabut</option></select></div>
+            <div class="dk-bidang"><label for="cari-kategori">Jenis surat</label><input id="cari-kategori" type="text" maxlength="60"></div>
+            <div class="dk-bidang"><label for="cari-dari">Dari tanggal</label><input id="cari-dari" type="text" placeholder="dd-MM-yyyy" maxlength="10"></div>
+            <div class="dk-bidang"><label for="cari-sampai">Sampai tanggal</label><input id="cari-sampai" type="text" placeholder="dd-MM-yyyy" maxlength="10"></div>
+            <div class="dk-bidang"><button class="tombol tombol-hijau" type="submit">Cari</button></div>
+          </form>
+        </section>
+
+        <section class="kartu" aria-labelledby="judul-hasil">
+          <h2 id="judul-hasil">Hasil</h2>
+          <p id="info-hasil" class="kecil" role="status">Memuat...</p>
+          <div class="dk-tabel-bungkus">
+            <table class="dk-tabel">
+              <thead><tr><th scope="col">Nomor surat</th><th scope="col">Perihal</th><th scope="col">Jenis</th><th scope="col">Tanggal</th><th scope="col">Status</th><th scope="col">Versi</th><th scope="col">Aksi</th></tr></thead>
+              <tbody id="isi-tabel"></tbody>
+            </table>
+          </div>
+          <div class="dk-halaman">
+            <button id="halaman-sebelum" class="tombol tombol-garis-gelap" type="button" disabled>Sebelumnya</button>
+            <span id="info-halaman" class="kecil">-</span>
+            <button id="halaman-berikut" class="tombol tombol-garis-gelap" type="button" disabled>Berikutnya</button>
+          </div>
+        </section>
+
+        <dialog id="dialog-detail" class="dk-dialog" aria-labelledby="detail-judul">
+          <h2 id="detail-judul" tabindex="-1">Detail dokumen</h2>
+          <p id="detail-pesan" class="galat-teks" role="alert" hidden></p>
+          <dl id="detail-rincian" class="rincian"></dl>
+          <h3>Riwayat versi</h3>
+          <div class="dk-tabel-bungkus">
+            <table class="dk-tabel">
+              <thead><tr><th scope="col">Versi</th><th scope="col">Status</th><th scope="col">ID verifikasi</th><th scope="col">Waktu</th><th scope="col">Berkas</th></tr></thead>
+              <tbody id="detail-versi"></tbody>
+            </table>
+          </div>
+          <div id="detail-aksi" class="dk-aksi"></div>
+          <h3>Riwayat aktivitas</h3>
+          <p id="detail-audit-info" class="kecil"></p>
+          <ul id="detail-audit" class="dk-riwayat"></ul>
+          <p class="dk-aksi"><button id="tutup-detail" class="tombol tombol-garis-gelap" type="button">Tutup</button></p>
+        </dialog>
+
+        <dialog id="dialog-cabut" class="dk-dialog" aria-labelledby="cabut-judul">
+          <h2 id="cabut-judul" tabindex="-1">Cabut dokumen</h2>
+          <p>Dokumen yang dicabut tampil sebagai DICABUT di halaman verifikasi publik dan tidak dapat diaktifkan kembali. Untuk memperbaiki isinya, buat revisi.</p>
+          <form id="form-cabut" novalidate>
+            <div class="dk-bidang"><label for="alasan-cabut">Alasan pencabutan (10 sampai 500 karakter)</label><textarea id="alasan-cabut" rows="3" maxlength="500"></textarea></div>
+            <label class="dk-pilihan"><span><input id="setuju-cabut" type="checkbox"> Saya yakin ingin mencabut dokumen ini.</span></label>
+            <p id="pesan-cabut" class="galat-teks" role="alert" hidden></p>
+            <p class="dk-aksi"><button id="batal-cabut" class="tombol tombol-garis-gelap" type="button">Batal</button><button class="tombol tombol-hijau" type="submit">Cabut dokumen</button></p>
+          </form>
+        </dialog>
+      </div>
+    </div>
+  </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/vendor/qrcode.js" defer></script>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/admin.js" defer></script>
+  <script src="/assets/qr-pdf.js" defer></script>
+  <script src="/assets/dokumen.js" defer></script>
+</body>
+</html>

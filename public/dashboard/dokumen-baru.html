@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dokumen dan TTE QR Code Pusat Aplikasi Digital MTs Yatabu.">
+  <meta name="theme-color" content="#0a2e22">
+  <title>Dokumen Baru | MTs Yatabu</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/dokumen.css">
+</head>
+<body>
+  <a class="lompat" href="#isi">Lewati ke konten</a>
+  <header class="situs-kepala">
+    <div class="wadah kepala-isi">
+      <a class="merek" href="/">
+        <span class="logo" aria-hidden="true">Y</span>
+        <span class="merek-teks"><strong>MTs Yatabu</strong><small>Pusat Aplikasi Digital</small></span>
+      </a>
+      <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-utama">Menu</button>
+      <nav id="menu-utama" class="menu" aria-label="Menu utama">
+        <a href="/">Beranda</a>
+        <a href="/verification">Verifikasi Dokumen</a>
+        <a href="/dashboard" aria-current="page">Dashboard</a>
+        <a class="menu-masuk" href="/login">Masuk Petugas</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="isi" class="wadah">
+    <div class="dash">
+      <aside class="samping" aria-label="Menu dashboard">
+        <h2>Menu</h2>
+        <ul>
+          <li><a href="/dashboard">Ringkasan</a></li>
+          <li id="menu-pengguna" hidden><a href="/dashboard/pengguna">Pengguna</a></li>
+          <li><a href="/dashboard/dokumen">Daftar Dokumen</a></li>
+          <li id="menu-dokumen-baru" hidden><a href="/dashboard/dokumen-baru" aria-current="page">Dokumen Baru</a></li>
+          <li><span class="nonaktif">Administrasi <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">SDM <span class="badge">Segera</span></span></li>
+          <li><span class="nonaktif">Akademik <span class="badge">Segera</span></span></li>
+        </ul>
+      </aside>
+      <div>
+        <h1 id="judul-halaman" tabindex="-1">Dokumen baru</h1>
+        <p id="pesan-halaman" class="galat-teks" role="alert" hidden></p>
+        <div id="info-url" class="catatan" hidden></div>
+        <ol id="penunjuk-langkah" class="dk-langkah" aria-label="Langkah penerbitan">
+          <li data-langkah="1" aria-current="step">1. Data surat</li>
+          <li data-langkah="2">2. PDF dan QR Code</li>
+          <li data-langkah="3">3. Tinjau dan terbitkan</li>
+          <li data-langkah="4">4. Selesai</li>
+        </ol>
+
+        <section id="langkah-1" class="kartu" aria-labelledby="judul-1">
+          <h2 id="judul-1" tabindex="-1">Data surat</h2>
+          <form id="form-surat" novalidate>
+            <div class="dk-dua">
+              <div class="dk-bidang"><label for="nomorSurat">Nomor surat</label><input id="nomorSurat" type="text" maxlength="100" autocomplete="off"><small id="galat-nomorSurat" class="dk-galat" role="alert"></small></div>
+              <div class="dk-bidang"><label for="kategori">Jenis surat</label><input id="kategori" type="text" list="dl-kategori" maxlength="60" autocomplete="off"><datalist id="dl-kategori"></datalist><small id="galat-kategori" class="dk-galat" role="alert"></small></div>
+            </div>
+            <div class="dk-bidang"><label for="perihal">Perihal</label><input id="perihal" type="text" maxlength="300" autocomplete="off"><small id="galat-perihal" class="dk-galat" role="alert"></small></div>
+            <div class="dk-bidang"><label for="tanggalSurat">Tanggal surat (dd-MM-yyyy)</label><input id="tanggalSurat" type="text" inputmode="numeric" placeholder="dd-MM-yyyy" maxlength="10" autocomplete="off"><small id="galat-tanggalSurat" class="dk-galat" role="alert"></small></div>
+            <div class="dk-dua">
+              <div class="dk-bidang"><label for="namaPenandatangan">Nama penandatangan</label><input id="namaPenandatangan" type="text" list="dl-nama1" maxlength="150" autocomplete="off"><datalist id="dl-nama1"></datalist><small id="galat-namaPenandatangan" class="dk-galat" role="alert"></small></div>
+              <div class="dk-bidang"><label for="jabatanPenandatangan">Jabatan penandatangan</label><input id="jabatanPenandatangan" type="text" list="dl-jabatan1" maxlength="150" autocomplete="off"><datalist id="dl-jabatan1"></datalist><small id="galat-jabatanPenandatangan" class="dk-galat" role="alert"></small></div>
+              <div class="dk-bidang"><label for="namaPenandatangan2">Penandatangan kedua (opsional)</label><input id="namaPenandatangan2" type="text" list="dl-nama2" maxlength="150" autocomplete="off"><datalist id="dl-nama2"></datalist><small id="galat-namaPenandatangan2" class="dk-galat" role="alert"></small></div>
+              <div class="dk-bidang"><label for="jabatanPenandatangan2">Jabatan penandatangan kedua</label><input id="jabatanPenandatangan2" type="text" list="dl-jabatan2" maxlength="150" autocomplete="off"><datalist id="dl-jabatan2"></datalist><small id="galat-jabatanPenandatangan2" class="dk-galat" role="alert"></small></div>
+            </div>
+            <div id="bidang-alasan" class="dk-bidang" hidden><label for="alasanRevisi">Alasan revisi (10 sampai 500 karakter)</label><textarea id="alasanRevisi" rows="3" maxlength="500"></textarea><small id="galat-alasanRevisi" class="dk-galat" role="alert"></small></div>
+            <p><button class="tombol tombol-hijau" type="submit">Lanjut</button></p>
+          </form>
+        </section>
+
+        <section id="langkah-2" class="kartu" aria-labelledby="judul-2" hidden>
+          <h2 id="judul-2" tabindex="-1">PDF dan QR Code</h2>
+          <div class="dk-bidang"><label for="berkas-pdf">Berkas PDF surat</label><input id="berkas-pdf" type="file" accept="application/pdf,.pdf"><small id="info-berkas" class="kecil" role="status"></small><small id="galat-berkas" class="dk-galat" role="alert"></small></div>
+
+          <fieldset class="dk-pilihan"><legend class="dk-label">Cara menyertakan QR Code</legend>
+            <label><input type="radio" name="metode" value="halaman" checked> <span><strong>Di dalam halaman PDF.</strong> QR ditempel pada halaman yang dipilih; hash dihitung dari PDF hasil tempel.</span></label>
+            <label><input type="radio" name="metode" value="tambahan"> <span><strong>Halaman verifikasi tambahan.</strong> Halaman baru di akhir PDF berisi QR dan alamat verifikasi.</span></label>
+            <label><input type="radio" name="metode" value="terpisah"> <span><strong>QR terpisah.</strong> PDF tidak diubah; QR diunduh sebagai berkas gambar untuk ditempel sendiri.</span></label>
+          </fieldset>
+
+          <div class="dk-opsi-qr">
+            <div id="opsi-halaman" class="dk-bidang"><label for="nomor-halaman">Halaman tempat QR</label><input id="nomor-halaman" type="number" min="1" value="1"></div>
+            <div id="opsi-posisi" class="dk-bidang"><label for="preset-posisi">Posisi</label>
+              <select id="preset-posisi"><option value="KANAN_BAWAH">Kanan bawah</option><option value="KIRI_BAWAH">Kiri bawah</option><option value="TENGAH_BAWAH">Tengah bawah</option><option value="KANAN_ATAS">Kanan atas</option><option value="KIRI_ATAS">Kiri atas</option><option value="BEBAS">Atur manual (seret kotak)</option></select></div>
+            <div id="opsi-ukuran" class="dk-bidang"><label for="ukuran-qr">Ukuran QR: <output id="nilai-ukuran">30</output> mm</label><input id="ukuran-qr" type="range" min="20" max="50" step="1" value="30"></div>
+            <div class="dk-bidang"><span class="dk-label">Label</span><label><input id="tampil-label" type="checkbox" checked> Tampilkan ID verifikasi di bawah QR</label></div>
+          </div>
+
+          <div id="area-pratinjau" class="dk-pratinjau" hidden>
+            <p class="kecil">Seret kotak hijau ke posisi yang diinginkan (atau fokuskan lalu tekan tombol panah). Pastikan tidak menutupi tulisan atau tanda tangan.</p>
+            <div id="bungkus-kanvas" class="dk-bungkus"><canvas id="kanvas-pratinjau" aria-label="Pratinjau halaman PDF"></canvas><div id="kotak-qr" class="dk-kotak-qr" tabindex="0" role="img" aria-label="Posisi QR Code. Seret atau gunakan tombol panah untuk memindahkan.">QR</div></div>
+          </div>
+          <p id="pesan-langkah2" class="galat-teks" role="alert" hidden></p>
+          <p class="dk-aksi"><button id="kembali-2" class="tombol tombol-garis-gelap" type="button">Kembali</button><button id="lanjut-2" class="tombol tombol-hijau" type="button">Lanjut</button></p>
+        </section>
+
+        <section id="langkah-3" class="kartu" aria-labelledby="judul-3" hidden>
+          <h2 id="judul-3" tabindex="-1">Tinjau dan terbitkan</h2>
+          <dl id="ringkasan" class="rincian"></dl>
+          <label class="dk-pilihan"><span><input id="setuju" type="checkbox"> Saya memahami bahwa PDF final dapat dibuka siapa pun yang memegang tautan verifikasi, dan sistem ini bukan tanda tangan elektronik tersertifikasi.</span></label>
+          <ol id="daftar-progres" class="dk-progres" aria-live="polite"></ol>
+          <p id="pesan-terbit" class="galat-teks" role="alert" hidden></p>
+          <p class="dk-aksi"><button id="kembali-3" class="tombol tombol-garis-gelap" type="button">Kembali</button><button id="tombol-terbitkan" class="tombol tombol-hijau" type="button" disabled>Terbitkan dokumen</button></p>
+        </section>
+
+        <section id="langkah-4" class="kartu" aria-labelledby="judul-4" hidden>
+          <h2 id="judul-4" tabindex="-1">Dokumen berhasil diterbitkan</h2>
+          <dl class="rincian">
+            <div><dt>Nomor surat</dt><dd id="hasil-nomor">-</dd></div>
+            <div><dt>Versi</dt><dd id="hasil-versi">-</dd></div>
+            <div><dt>ID verifikasi</dt><dd id="hasil-kode" class="dk-kode">-</dd></div>
+            <div><dt>Alamat verifikasi</dt><dd><a id="hasil-tautan" class="dk-kode" href="/verification" target="_blank" rel="noopener">-</a></dd></div>
+            <div><dt>SHA-256 PDF final</dt><dd id="hasil-hash" class="dk-kode">-</dd></div>
+          </dl>
+          <p class="catatan">Buka alamat verifikasi di atas, lalu pastikan statusnya VALID sebelum surat dibagikan. Aplikasi Apps Script lama tetap dibiarkan aktif sampai sistem baru selesai diuji.</p>
+          <p class="dk-aksi">
+            <button id="unduh-final" class="tombol tombol-hijau" type="button">Unduh PDF final</button>
+            <button id="unduh-svg" class="tombol tombol-garis-gelap" type="button">Unduh QR (SVG)</button>
+            <button id="unduh-png" class="tombol tombol-garis-gelap" type="button">Unduh QR (PNG)</button>
+            <button id="salin-tautan" class="tombol tombol-garis-gelap" type="button">Salin alamat verifikasi</button>
+            <a class="tombol tombol-garis-gelap" href="/dashboard/dokumen">Daftar dokumen</a>
+            <a class="tombol tombol-garis-gelap" href="/dashboard/dokumen-baru">Dokumen lain</a>
+          </p>
+          <p id="pesan-hasil" class="kecil" role="status"></p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="situs-kaki">
+    <div class="wadah">
+      <p><strong>MTs Yatabu</strong>. Pusat Aplikasi Digital.</p>
+      <p>Sistem verifikasi dokumen ini memakai QR Code dan SHA-256 untuk memeriksa metadata dan integritas dokumen. Sistem ini bukan layanan tanda tangan elektronik tersertifikasi (PSrE).</p>
+    </div>
+  </footer>
+  <script src="/assets/vendor/qrcode.js" defer></script>
+  <script src="/assets/vendor/pdf-lib.min.js" defer></script>
+  <script src="/assets/vendor/pdf.min.js" defer></script>
+  <script src="/assets/vendor/jsQR.js" defer></script>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/admin.js" defer></script>
+  <script src="/assets/qr-pdf.js" defer></script>
+  <script src="/assets/penerbitan.js" defer></script>
+</body>
+</html>

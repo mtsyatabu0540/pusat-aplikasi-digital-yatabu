@@ -2,8 +2,9 @@
 
 import { Router } from './router.js';
 import { tanganiHealth } from './health.js';
-import { tanganiVerifikasiPublik } from './verification.js';
+import { tanganiVerifikasiPublik, tanganiPdfPublik } from './verification.js';
 import { tanganiApiAdmin } from './admin.js';
+import { tanganiUnggahBerkas, tanganiUnduhBerkas } from './penerbitan.js';
 import { daftarModul } from '../modules/index.js';
 
 export function bangunRouter(modul = daftarModul) {
@@ -11,7 +12,11 @@ export function bangunRouter(modul = daftarModul) {
 
   router.get('/api/health', tanganiHealth);
   router.get('/api/public/verify', tanganiVerifikasiPublik);
+  router.get('/api/public/pdf', tanganiPdfPublik);
   router.post('/api/admin', tanganiApiAdmin);
+  // Jalur biner admin tetap di bawah /api/admin/* agar dilindungi Cloudflare Access.
+  router.post('/api/admin/dokumen/:documentId/berkas/:jenis', tanganiUnggahBerkas);
+  router.get('/api/admin/dokumen/:documentId/berkas/:jenis', tanganiUnduhBerkas);
 
   for (const m of modul) {
     for (const r of m.rute) {
