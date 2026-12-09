@@ -16,6 +16,7 @@ import { pelakuDari } from './data/db.js';
 import { POLA_ID_DOKUMEN } from './data/ids.js';
 import * as Dokumen from './data/documents.js';
 import { batalkanDrafDokumen } from './data/berkas.js';
+import { konfigurasiPenerbitan, terbitkanDokumen } from './penerbitan.js';
 import { buatPengguna, daftarPengguna, ubahPengguna } from './data/users.js';
 import { bacaSemuaSetelan, ubahSetelan } from './data/settings.js';
 import { catatAudit, daftarAudit } from './data/audit.js';
@@ -81,6 +82,7 @@ export const AKSI = {
     izin: 'dokumen.lihat',
     jalankan: ({ env, payload }) => Dokumen.ambilDokumenDetail(env, validasi(SKEMA_ID_DOKUMEN, payload).documentId)
   },
+  'dokumen.konfigurasi': { izin: 'dokumen.lihat', jalankan: ({ env }) => konfigurasiPenerbitan(env) },
   'dokumen.buat': { izin: 'dokumen.buat', jalankan: ({ env, payload, pelaku, ref }) => Dokumen.buatDraf(env, payload, pelaku, ref) },
   'dokumen.ubah': {
     izin: 'dokumen.ubah',
@@ -91,7 +93,7 @@ export const AKSI = {
   },
   'dokumen.terbitkan': {
     izin: 'dokumen.terbitkan',
-    jalankan: ({ env, payload, pelaku, ref }) => Dokumen.aktifkanVersi(env, validasi(SKEMA_ID_DOKUMEN, payload).documentId, pelaku, ref)
+    jalankan: ({ env, payload, pelaku, ref }) => terbitkanDokumen(env, validasi(SKEMA_ID_DOKUMEN, payload).documentId, pelaku, ref)
   },
   'dokumen.revisi': {
     izin: 'dokumen.revisi',
