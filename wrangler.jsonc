@@ -39,11 +39,14 @@
   "vars": {
     // Dipakai Tahap 6 untuk memvalidasi token Cloudflare Access.
     "TEAM_DOMAIN": "mts-ytb-digital.cloudflareaccess.com",
-    "POLICY_AUD": "390287a433d5f0a1b99cc52ec34df0d5f706217eae6fce539c1c0b6f69e4d129"
+    "POLICY_AUD": "390287a433d5f0a1b99cc52ec34df0d5f706217eae6fce539c1c0b6f69e4d129",
 
     // Origin lain yang boleh memanggil API, dipisah koma (contoh "https://contoh.id").
     // Kosong = hanya same-origin. Tanda "*" tidak pernah diterima.
-    "CORS_ORIGINS": ""
+    "CORS_ORIGINS": "",
+
+    // Alamat dasar yang tertanam di QR Code (https, tanpa garis miring di akhir, tanpa path).
+    // Jangan diganti setelah ada QR yang dicetak.
     "PUBLIC_BASE_URL": "https://digital.mtsyatabu.workers.dev"
   },
 
