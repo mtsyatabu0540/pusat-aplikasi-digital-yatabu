@@ -43,7 +43,7 @@
 
     // Origin lain yang boleh memanggil API, dipisah koma (contoh "https://contoh.id").
     // Kosong = hanya same-origin. Tanda "*" tidak pernah diterima.
-    "CORS_ORIGINS": "",
+    "CORS_ORIGINS": ""
     "PUBLIC_BASE_URL": "https://digital.mtsyatabu.workers.dev"
   },
 
