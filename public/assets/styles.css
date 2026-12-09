@@ -108,7 +108,7 @@ a { color: var(--hijau-700); }
 
 /* Formulir */
 label { display: block; font-weight: 700; margin-bottom: 6px; }
-input[type="text"] { width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid #b6c6bc; border-radius: 12px; font: inherit; background: var(--putih); color: var(--teks); letter-spacing: .04em; text-transform: uppercase; }
+input[type="text"] { width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid #b6c6bc; border-radius: 12px; font: inherit; background: var(--putih); color: var(--teks); letter-spacing: .04em; text-transform: none; }
 input[type="text"]::placeholder { text-transform: none; letter-spacing: 0; color: #86978d; }
 input[type="text"]:focus-visible { border-color: var(--hijau-700); outline-offset: 2px; }
 input[aria-invalid="true"] { border-color: var(--merah); background: #fffafa; }
