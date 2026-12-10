@@ -45,3 +45,7 @@
 .dk-riwayat { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: .92em; }
 .dk-riwayat li { padding: 6px 0; border-bottom: 1px solid #e0e8e3; }
 @media (prefers-reduced-motion: no-preference) { .dk-langkah li { transition: background-color .2s; } }
+
+.dk-baris-input { display: flex; gap: 8px; align-items: stretch; }
+.dk-baris-input input { flex: 1 1 auto; min-width: 0; }
+.dk-baris-input .tombol { flex: 0 0 auto; white-space: nowrap; }
