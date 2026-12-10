@@ -9,7 +9,9 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var BIDANG = ['nomorSurat', 'kategori', 'perihal', 'tanggalSurat', 'namaPenandatangan', 'jabatanPenandatangan', 'namaPenandatangan2', 'jabatanPenandatangan2', 'alasanRevisi'];
-  var DAFTAR_BIDANG = { kategori: 'kategori', namaPenandatangan: 'namaPenandatangan1', jabatanPenandatangan: 'jabatanPenandatangan1', namaPenandatangan2: 'namaPenandatangan2', jabatanPenandatangan2: 'jabatanPenandatangan2' };
+  var DAFTAR_BIDANG = { kategori: 'kategori', namaPenandatangan: 'namaPenandatangan1', jabatanPenandatangan: 'jabatanPenandatangan1' };
+  // Nilai awal Penandatangan 1 pada dokumen baru (tetap dapat diubah). Revisi memakai data dokumen yang direvisi.
+  var BAWAAN_PENANDATANGAN = { nama: 'Muhammad, S.Pd.', jabatan: 'Kepala Madrasah' };
   var POLA_NOMOR = /^[A-Za-z0-9/.\-_ ,()#&:]+$/;
   var LANGKAH_PROGRES = ['Membuat draf dokumen', 'Membuat QR Code dan PDF final', 'Menguji keterbacaan QR', 'Menghitung SHA-256', 'Mengunggah PDF asli', 'Mengunggah PDF final', 'Menerbitkan dokumen'];
 
@@ -45,6 +47,20 @@
   function ukuranMm() { return Number($('ukuran-qr').value); }
   function blok() { return Q.ukuranBlok(ukuranMm(), labelAktif()); }
   function formatTanggal(t) { return /^\d{4}-\d{2}-\d{2}$/.test(t || '') ? t.slice(8, 10) + '-' + t.slice(5, 7) + '-' + t.slice(0, 4) : (t || ''); }
+  /** Tanggal hari ini menurut Asia/Jakarta, format dd-MM-yyyy (bukan zona waktu perangkat). */
+  function hariIniJakarta() {
+    var bagian = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric' })
+      .formatToParts(new Date()).forEach(function (b) { bagian[b.type] = b.value; });
+    return bagian.day + '-' + bagian.month + '-' + bagian.year;
+  }
+  /** Mengisi <select>; bila nilai tidak ada di opsi (mis. data revisi lama), opsinya ditambahkan agar data tidak hilang. */
+  function setPilihan(select, nilai) {
+    var v = nilai || '';
+    var ada = Array.prototype.some.call(select.options, function (o) { return o.value === v; });
+    if (!ada) { var o = document.createElement('option'); o.value = v; o.textContent = v; select.appendChild(o); }
+    select.value = v;
+  }
   function ukuranTeks(b) { return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
   function namaAman(t) { return String(t || 'dokumen').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'dokumen'; }
 
@@ -442,8 +458,6 @@
     isiDaftar('dl-kategori', S.konfig.pilihan.kategori);
     isiDaftar('dl-nama1', S.konfig.pilihan.namaPenandatangan1);
     isiDaftar('dl-jabatan1', S.konfig.pilihan.jabatanPenandatangan1);
-    isiDaftar('dl-nama2', S.konfig.pilihan.namaPenandatangan2);
-    isiDaftar('dl-jabatan2', S.konfig.pilihan.jabatanPenandatangan2);
     var u = Math.min(50, Math.max(20, S.konfig.qr.ukuranMm));
     $('ukuran-qr').value = String(u); $('nilai-ukuran').textContent = String(u);
     $('tampil-label').checked = S.konfig.qr.label;
@@ -453,6 +467,15 @@
       info.textContent = 'Alamat dasar QR (PUBLIC_BASE_URL) belum ditetapkan, sehingga QR memakai alamat halaman ini: ' + window.location.origin + '. Tetapkan alamat produksi yang permanen sebelum menerbitkan dokumen resmi, karena QR yang sudah tercetak tidak dapat diubah.';
       info.hidden = false;
     }
+
+    $('namaPenandatangan').value = BAWAAN_PENANDATANGAN.nama;
+    $('jabatanPenandatangan').value = BAWAAN_PENANDATANGAN.jabatan;
+    $('tombol-hari-ini').addEventListener('click', function () {
+      $('tanggalSurat').value = hariIniJakarta();
+      $('galat-tanggalSurat').textContent = '';
+      $('tanggalSurat').removeAttribute('aria-invalid');
+      $('tanggalSurat').focus();
+    });
 
     if (idRevisi) {
       var det = /^[A-Za-z0-9-]{3,40}$/.test(idRevisi) ? await panggil('dokumen.detail', { documentId: idRevisi }) : { ok: false, pesan: 'ID dokumen tidak valid.' };
@@ -465,7 +488,7 @@
       $('nomorSurat').value = dok.nomorSurat; $('nomorSurat').readOnly = true;
       $('kategori').value = dok.kategori || ''; $('perihal').value = dok.perihal; $('tanggalSurat').value = formatTanggal(dok.tanggalSurat);
       $('namaPenandatangan').value = dok.namaPenandatangan; $('jabatanPenandatangan').value = dok.jabatanPenandatangan;
-      $('namaPenandatangan2').value = dok.namaPenandatangan2 || ''; $('jabatanPenandatangan2').value = dok.jabatanPenandatangan2 || '';
+      setPilihan($('namaPenandatangan2'), dok.namaPenandatangan2); setPilihan($('jabatanPenandatangan2'), dok.jabatanPenandatangan2);
       $('bidang-alasan').hidden = false;
     }
 
