@@ -209,3 +209,8 @@ dl.kv + p { margin-top: 14px; }
 .catatan-galat { background: var(--merah-muda); color: var(--merah); }
 .daftar-peran { margin: 0; padding-left: 20px; }
 .kartu + .kartu, .catatan + .kartu { margin-top: 18px; }
+
+/* Logo MTs Yatabu menggantikan huruf "Y" pada kepala situs dan halaman masuk.
+   Tempel blok ini di AKHIR public/assets/styles.css. Berkas gambar: /assets/logo-yatabu.png */
+.logo { width: 48px; height: 46px; border-radius: 0; background: url("/assets/logo-yatabu.png") center / contain no-repeat; box-shadow: none; color: transparent; font-size: 0; overflow: hidden; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .6)); }
+.masuk-kartu .logo { width: 88px; height: 83px; margin: 0 auto 14px; background: url("/assets/logo-yatabu.png") center / contain no-repeat; color: transparent; font-size: 0; filter: none; }
