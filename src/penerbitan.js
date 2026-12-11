@@ -4,15 +4,17 @@
 // Worker tidak membuat PDF: paket Free Workers hanya punya jatah CPU sekitar 10 ms per permintaan.
 
 import { GalatAplikasi, galatInput } from './errors.js';
-import { sukses } from './utils.js';
+import { sukses, sekarangIso } from './utils.js';
 import { bacaQuery } from './validation.js';
 import { wajibLogin } from './auth.js';
-import { pelakuDari } from './data/db.js';
+import { ambilDb, pelakuDari } from './data/db.js';
 import { POLA_ID_DOKUMEN } from './data/ids.js';
 import { ambilDrafMentah, aktifkanVersi } from './data/documents.js';
 import { simpanBerkasDokumen, ambilBerkasDokumen } from './data/berkas.js';
 import { bacaSemuaSetelan, bacaSetelan, daftarPilihan } from './data/settings.js';
 import { bacaObjekR2 } from './data/integritas.js';
+import { nilaiKonsistensi } from './data/konsistensi.js';
+import { catatAudit } from './data/audit.js';
 import { BATAS_BAWAAN, BATAS_MUTLAK_BYTE } from './storage.js';
 
 const POLA_SHA256 = /^[0-9a-f]{64}$/;
@@ -76,16 +78,19 @@ export async function tanganiUnggahBerkas(konteks) {
   return sukses(detail);
 }
 
-/** GET /api/admin/dokumen/:documentId/berkas/:jenis?versi=N&unduh=true */
+/** GET /api/admin/dokumen/:documentId/berkas/:jenis?versi=N&unduh=true. Setiap pengambilan PDF oleh admin tercatat di audit log. */
 export async function tanganiUnduhBerkas(konteks) {
-  const { env, url, param } = konteks;
-  await wajibLogin(konteks, { izin: 'dokumen.lihat', aksi: 'dokumen.unduhBerkas' });
+  const { env, url, param, ref } = konteks;
+  const pengguna = await wajibLogin(konteks, { izin: 'dokumen.lihat', aksi: 'dokumen.unduhBerkas' });
   const { documentId, jenis } = bacaParam(param);
   const q = bacaQuery(url, {
     versi: { tipe: 'integer', min: 1, maks: 10000, label: 'Versi' },
     unduh: { tipe: 'boolean', bawaan: false, label: 'Unduh' }
   });
-  return ambilBerkasDokumen(env, { documentId, versi: q.versi, jenis, lampiran: q.unduh });
+  const respons = await ambilBerkasDokumen(env, { documentId, versi: q.versi, jenis, lampiran: q.unduh });
+  // Dicatat sesudah berkas dipastikan ada. Bila pencatatan gagal, berkas tidak diberikan (tidak ada akses tanpa jejak).
+  await catatAudit(env, { pelaku: pelakuDari(pengguna), aksi: 'FILE_DOWNLOADED', tipe: 'FILE', idEntitas: documentId, detail: `jenis=${jenis} versi=${q.versi || 'terkini'} unduh=${q.unduh ? 'ya' : 'tidak'}`, ref });
+  return respons;
 }
 
 /** Alamat dasar yang tertanam di QR. Dari variabel PUBLIC_BASE_URL (harus https, tanpa path); kosong bila belum diatur. */
@@ -110,6 +115,7 @@ export async function konfigurasiPenerbitan(env) {
       marginMm: angka('qr.margin_mm', 12),
       koreksi: ['L', 'M', 'Q', 'H'].includes(s['qr.error_correction']) ? s['qr.error_correction'] : 'Q',
       label: s['qr.label'] !== 'TIDAK',
+      logoPersen: Math.min(25, Math.max(10, angka('qr.logo_percent', 18))),
       posisi: s['qr.default_position'] || 'KANAN_BAWAH'
     },
     pilihan: {
@@ -128,13 +134,37 @@ export async function konfigurasiPenerbitan(env) {
  */
 export async function terbitkanDokumen(env, documentId, pelaku, ref) {
   const { versi } = await ambilDrafMentah(env, documentId);
-  const pasangan = [['asli', versi.original_object_key, versi.original_sha256], ['final', versi.final_object_key, versi.final_sha256]];
-  for (const [nama, kunci, sha] of pasangan) {
+  const pasangan = [['asli', versi.original_object_key, versi.original_sha256, versi.original_size_bytes], ['final', versi.final_object_key, versi.final_sha256, versi.final_size_bytes]];
+  for (const [nama, kunci, sha, ukuran] of pasangan) {
     if (!kunci || !sha) { throw new GalatAplikasi(409, 'BERKAS_BELUM_LENGKAP', 'PDF asli dan PDF final harus tersimpan sebelum diterbitkan.'); }
     const objek = await bacaObjekR2(env, kunci);
-    if (!objek.ada || objek.sha256 !== String(sha).toLowerCase()) {
-      throw new GalatAplikasi(409, 'BERKAS_TIDAK_SESUAI', `PDF ${nama} di penyimpanan tidak cocok dengan catatan hash. Unggah ulang sebelum menerbitkan.`);
+    if (!objek.ada || objek.sha256 !== String(sha).toLowerCase() || Number(objek.ukuran) !== Number(ukuran)) {
+      throw new GalatAplikasi(409, 'BERKAS_TIDAK_SESUAI', `PDF ${nama} di penyimpanan tidak cocok dengan catatan hash atau ukuran. Unggah ulang sebelum menerbitkan.`);
     }
   }
   return aktifkanVersi(env, documentId, pelaku, ref);
+}
+
+/**
+ * Memeriksa konsistensi satu dokumen: urutan versi, status dokumen terhadap status versi, keberadaan PDF di R2, kecocokan
+ * hash dan ukuran, serta jawaban verifikasi publik untuk versi aktif. Hasilnya dicatat di audit log (INTEGRITY_CHECKED).
+ */
+export async function periksaDokumen(env, documentId, pelaku, ref) {
+  const db = ambilDb(env);
+  const dokumen = await db.prepare('SELECT * FROM documents WHERE document_id = ?').bind(documentId).first();
+  if (!dokumen) { throw new GalatAplikasi(404, 'DOKUMEN_TIDAK_DITEMUKAN', 'Dokumen tidak ditemukan.'); }
+  const versi = (await db.prepare('SELECT * FROM document_versions WHERE document_pk = ? ORDER BY version_number').bind(dokumen.id).all()).results;
+  const objek = new Map();
+  for (const v of versi) {
+    for (const kunci of [v.original_object_key, v.final_object_key]) {
+      if (kunci && !objek.has(kunci)) { objek.set(kunci, await bacaObjekR2(env, kunci)); }
+    }
+  }
+  const hasil = nilaiKonsistensi(dokumen, versi, objek);
+  const gagal = hasil.pemeriksaan.filter((x) => !x.ok).map((x) => x.kode);
+  await catatAudit(env, {
+    pelaku, aksi: 'INTEGRITY_CHECKED', tipe: 'DOCUMENT', idEntitas: documentId,
+    hasil: hasil.ok ? 'SUCCESS' : 'WARNING', detail: hasil.ok ? `semua ${hasil.pemeriksaan.length} pemeriksaan lolos` : `gagal: ${gagal.join(', ')}`, ref
+  });
+  return { documentId, waktu: sekarangIso(), ok: hasil.ok, pemeriksaan: hasil.pemeriksaan };
 }

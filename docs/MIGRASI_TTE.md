@@ -31,12 +31,14 @@ Baru:
 - `src/penerbitan.js`: unggah dan unduh PDF biner, konfigurasi formulir, penerbitan dengan pemeriksaan R2
 - `src/data/status-publik.js`: keputusan status publik (fungsi murni)
 - `src/data/integritas.js`: pembaca metadata objek R2
+- `src/data/konsistensi.js`: pemeriksaan konsistensi dokumen (fungsi murni)
 - `public/assets/qr-pdf.js`: QR, penyisipan ke PDF, uji baca, SHA-256
 - `public/assets/penerbitan.js`, `public/dashboard/dokumen-baru.html`: formulir penerbitan dan revisi
 - `public/assets/dokumen.js`, `public/dashboard/dokumen.html`: daftar, detail, status
 - `public/assets/dokumen.css`
 - `scripts/salin-vendor.mjs`
-- `tests/status-publik.test.js`
+- `tests/status-publik.test.js`, `tests/konsistensi.test.js`
+- `docs/PDF_QR.md`: metode A dan B, pemeriksaan, audit, dan petunjuk pengujian
 
 Diganti seluruhnya: `src/verification.js`, `src/routes.js`.
 
@@ -44,11 +46,12 @@ Diganti seluruhnya: `src/verification.js`, `src/routes.js`.
 
 1. Salin berkas di atas ke repo (lewat GitHub browser atau lokal).
 2. Edit `src/admin.js` (dua perubahan kecil):
-   - Tambahkan setelah baris `import { batalkanDrafDokumen } from './data/berkas.js';`:
-     `import { konfigurasiPenerbitan, terbitkanDokumen } from './penerbitan.js';`
+   - Pada impor dari `./penerbitan.js` pastikan memuat tiga nama:
+     `import { konfigurasiPenerbitan, terbitkanDokumen, periksaDokumen } from './penerbitan.js';`
    - Tambahkan entri ini tepat setelah entri `'dokumen.detail'`:
      ```js
      'dokumen.konfigurasi': { izin: 'dokumen.lihat', jalankan: ({ env }) => konfigurasiPenerbitan(env) },
+     'dokumen.periksa': { izin: 'dokumen.lihat', jalankan: ({ env, payload, pelaku, ref }) => periksaDokumen(env, validasi(SKEMA_ID_DOKUMEN, payload).documentId, pelaku, ref) },
      ```
    - Ganti isi `jalankan` pada entri `'dokumen.terbitkan'` menjadi:
      ```js
@@ -63,8 +66,9 @@ Diganti seluruhnya: `src/verification.js`, `src/routes.js`.
    npm install --save-dev --save-exact pdf-lib@1.17.1 pdfjs-dist@3.11.174 qrcode-generator@1.4.4 jsqr@1.4.0
    ```
    Tambahkan pada `scripts` di `package.json`: `"vendor:salin": "node scripts/salin-vendor.mjs"`, lalu `npm run vendor:salin`. Jalur berkas di dalam paket saya tulis dari ingatan; bila ada yang berbeda, skrip berhenti dengan pesan yang jelas. Commit folder `public/assets/vendor/`.
-6. `npm run periksa`, lalu `node --test tests/status-publik.test.js`, lalu deploy.
-7. Buka DevTools (Console) pada halaman `/dashboard/dokumen-baru` dan `/dashboard/dokumen` dan pastikan tidak ada pelanggaran CSP (terutama pdf.js worker). Saya tidak dapat memeriksa `public/_headers` pada giliran ini.
+6. Logo web dan logo QR: salin `public/assets/logo-yatabu.png`, `logo-qr.png`, `favicon.svg` (menggantikan yang lama), `favicon-32.png`, `favicon-64.png`, dan `apple-touch-icon.png`. Tempel isi `docs/styles-logo.css` di AKHIR `public/assets/styles.css` (huruf "Y" pada kepala situs dan halaman masuk berganti logo tanpa mengubah HTML halaman lain). Opsional: tambahkan dua baris ini di `<head>` halaman lain agar ikon tab dan layar utama ponsel ikut berganti: `<link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">` dan `<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">`.
+7. `npm run periksa`, lalu `node --test tests/status-publik.test.js`, lalu deploy.
+8. Buka DevTools (Console) pada halaman `/dashboard/dokumen-baru` dan `/dashboard/dokumen` dan pastikan tidak ada pelanggaran CSP (terutama pdf.js worker). Saya tidak dapat memeriksa `public/_headers` pada giliran ini.
 
 ## 5. API
 
@@ -80,7 +84,8 @@ Publik (tanpa login):
 ## 6. Yang sudah dan belum diuji
 
 Sudah dijalankan (di lingkungan pengembangan saya, bukan di Cloudflare):
-- `tests/status-publik.test.js`: 7 uji lulus.
+- `tests/status-publik.test.js`, `tests/konsistensi.test.js`
+- `docs/PDF_QR.md`: metode A dan B, pemeriksaan, audit, dan petunjuk pengujian: 7 uji lulus.
 - Handler `src/verification.js` dengan modul pengganti untuk D1, R2, dan utilitas: semua cabang status dan penyaringan field lulus.
 - `qr-pdf.js` dengan pdf-lib 1.17.1 asli: 35 PDF (halaman 0, 90, 180, 270 derajat, CropBox, preset posisi, posisi manual, halaman tambahan) dirender dengan pdfium dan QR-nya dibaca dengan OpenCV. Posisi, orientasi, dan keterbacaan cocok pada semuanya; teks asli PDF tetap utuh; hash sama dengan byte PDF final.
 - Alur penuh di Chromium (form, pratinjau, seret kotak lewat papan ketik, unggah, terbitkan, kegagalan unggah memicu pembatalan draf, putus jaringan saat terbitkan tidak membatalkan, metode terpisah dan tambahan, daftar, detail, cabut) memakai server tiruan. QR pada PDF final yang diunggah terbaca dengan OpenCV, dan hash yang dikirim sama dengan byte yang diunggah.

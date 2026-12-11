@@ -1,6 +1,8 @@
-// Formulir penerbitan dokumen: data surat, PDF, QR Code, PDF final, SHA-256, unggah ke R2, aktivasi.
+// Formulir penerbitan dokumen. Dua metode:
+//   Metode A: QR di dalam PDF (halaman tertentu atau halaman verifikasi tambahan), sistem membuat PDF final.
+//   Metode B: QR terpisah; PDF tidak diubah, QR diunduh sebagai PNG/SVG, plus lembar informasi verifikasi.
 // Urutan yang tidak boleh diubah: (1) draf dibuat di server dan memberi ID verifikasi, (2) QR dibuat dan ditempel ke PDF,
-// (3) QR pada PDF final diuji baca, (4) SHA-256 dihitung dari byte PDF final, (5) unggah, (6) terbitkan.
+// (3) PDF final dan QR diperiksa, (4) SHA-256 dihitung dari byte PDF final, (5) unggah, (6) terbitkan, (7) pemeriksaan akhir.
 (function () {
   'use strict';
 
@@ -13,12 +15,17 @@
   // Nilai awal Penandatangan 1 pada dokumen baru (tetap dapat diubah). Revisi memakai data dokumen yang direvisi.
   var BAWAAN_PENANDATANGAN = { nama: 'Muhammad, S.Pd.', jabatan: 'Kepala Madrasah' };
   var POLA_NOMOR = /^[A-Za-z0-9/.\-_ ,()#&:]+$/;
-  var LANGKAH_PROGRES = ['Membuat draf dokumen', 'Membuat QR Code dan PDF final', 'Menguji keterbacaan QR', 'Menghitung SHA-256', 'Mengunggah PDF asli', 'Mengunggah PDF final', 'Menerbitkan dokumen'];
+  var ALFABET_KODE = '[A-HJ-NP-Z2-9]';
+  // ID contoh untuk pratinjau. Angka 0 tidak ada di alfabet kode asli, sehingga ID ini tidak pernah bisa menjadi ID sungguhan.
+  var KODE_PRATINJAU = 'YTB-0000-0000-0000';
+  var MODUL_MM_BAIK = 0.6;   // di atas ini aman untuk cetak biasa
+  var MODUL_MM_MINIMUM = 0.4; // di bawah ini QR sulit dipindai kamera ponsel
+  var LANGKAH_PROGRES = ['Membuat draf dokumen', 'Membuat QR Code dan PDF final', 'Memeriksa PDF final dan membaca QR', 'Menghitung SHA-256', 'Mengunggah PDF asli', 'Mengunggah PDF final', 'Menerbitkan dokumen', 'Memeriksa penyimpanan, status, dan halaman verifikasi publik'];
 
   var S = {
     konfig: null, izin: [], revisi: null,
     bytesAsli: null, namaBerkas: '', pdf: null, jumlahHalaman: 0, lebarPt: 0, tinggiPt: 0, lebarCss: 0, pos: null,
-    sedangJalan: false, hasil: null, tokenGambar: 0
+    sedangJalan: false, hasil: null, tokenGambar: 0, pratinjauOk: false, logo: null
   };
 
   // ---------- Pembantu tampilan ----------
@@ -42,8 +49,13 @@
     return e;
   }
   function pesanLengkap(e) { return (e && e.message ? e.message : 'Terjadi kesalahan.') + (e && e.ref ? ' (kode rujukan ' + e.ref + ')' : ''); }
-  function nilaiMetode() { return document.querySelector('input[name="metode"]:checked').value; }
+  function metodeA() { return document.querySelector('input[name="metode"]:checked').value === 'A'; }
+  /** 'halaman' | 'tambahan' (Metode A) atau 'terpisah' (Metode B). */
+  function nilaiMetode() { return metodeA() ? document.querySelector('input[name="lokasi"]:checked').value : 'terpisah'; }
   function labelAktif() { return $('tampil-label').checked; }
+  /** Logo yang dipakai (objek logo) atau null bila tidak dipilih atau gagal dimuat. */
+  function logoDipakai() { return S.logo && $('tampil-logo').checked ? S.logo : null; }
+  function koreksiQr() { return Q.koreksiUntuk(logoDipakai(), S.konfig.qr.koreksi); }
   function ukuranMm() { return Number($('ukuran-qr').value); }
   function blok() { return Q.ukuranBlok(ukuranMm(), labelAktif()); }
   function formatTanggal(t) { return /^\d{4}-\d{2}-\d{2}$/.test(t || '') ? t.slice(8, 10) + '-' + t.slice(5, 7) + '-' + t.slice(0, 4) : (t || ''); }
@@ -63,6 +75,33 @@
   }
   function ukuranTeks(b) { return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
   function namaAman(t) { return String(t || 'dokumen').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || 'dokumen'; }
+  function escapeRegex(t) { return String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  /** Menampilkan daftar pemeriksaan. item: { status: 'ok' | 'peringatan' | 'gagal', teks, catatan }. */
+  function tampilDaftar(ul, items) {
+    ul.textContent = '';
+    items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.dataset.status = it.status;
+      var lencana = document.createElement('span'); lencana.className = 'dk-lencana';
+      lencana.textContent = { ok: 'Lolos', peringatan: 'Perhatian', gagal: 'Gagal' }[it.status];
+      var isi = document.createElement('span'); isi.textContent = it.teks;
+      if (it.catatan) { var c = document.createElement('span'); c.className = 'dk-catatan'; c.textContent = it.catatan; isi.appendChild(c); }
+      li.appendChild(lencana); li.appendChild(isi);
+      ul.appendChild(li);
+    });
+  }
+
+  // ---------- Alamat QR ----------
+
+  function urlDasar() { return S.konfig.urlDasar || window.location.origin; }
+  function urlQrUntuk(kode) { return urlDasar() + S.konfig.jalurVerifikasi + kode; }
+  /** QR hanya boleh memuat alamat verifikasi resmi dengan ID acak: tanpa nomor surat, nama, atau data lain. */
+  function urlQrSah(url, pratinjau) {
+    var kode = ALFABET_KODE + '{4}-' + ALFABET_KODE + '{4}-' + ALFABET_KODE + '{4}';
+    var pola = new RegExp('^' + escapeRegex(urlDasar() + S.konfig.jalurVerifikasi) + '(YTB-' + kode + (pratinjau ? '|' + escapeRegex(KODE_PRATINJAU) : '') + ')$');
+    return pola.test(url);
+  }
 
   // ---------- Data surat ----------
 
@@ -126,9 +165,9 @@
     if (pertama) { pertama.focus(); }
   }
 
-  // ---------- PDF dan pratinjau ----------
+  // ---------- PDF dan penentuan posisi ----------
 
-  async function gambarPratinjau() {
+  async function gambarPenempatan() {
     var area = $('area-pratinjau');
     if (!S.pdf || nilaiMetode() !== 'halaman') { area.hidden = true; return; }
     var token = ++S.tokenGambar;
@@ -142,7 +181,7 @@
       terapkanPreset();
       perbaruiKotak();
     } catch (e) {
-      teksPesan($('pesan-langkah2'), 'Pratinjau halaman gagal dibuat: ' + pesanLengkap(e));
+      teksPesan($('pesan-langkah2'), 'Halaman PDF gagal ditampilkan: ' + pesanLengkap(e));
     }
   }
 
@@ -196,11 +235,13 @@
   }
 
   function aturTampilanOpsi() {
-    var metode = nilaiMetode();
-    $('opsi-halaman').hidden = metode !== 'halaman';
-    $('opsi-posisi').hidden = metode !== 'halaman';
-    $('opsi-ukuran').hidden = metode === 'terpisah';
-    gambarPratinjau();
+    var a = metodeA();
+    $('opsi-a').hidden = !a;
+    $('opsi-b').hidden = a;
+    var lokasiHalaman = nilaiMetode() === 'halaman';
+    $('opsi-halaman').hidden = !lokasiHalaman;
+    $('opsi-posisi').hidden = !lokasiHalaman;
+    gambarPenempatan();
   }
 
   async function pilihBerkas() {
@@ -221,14 +262,93 @@
       $('nomor-halaman').max = String(pdf.numPages);
       $('nomor-halaman').value = String(pdf.numPages);
       $('info-berkas').textContent = f.name + ' (' + ukuranTeks(bytes.byteLength) + ', ' + pdf.numPages + ' halaman)';
-      await gambarPratinjau();
+      await gambarPenempatan();
     } catch (e) {
       $('galat-berkas').textContent = pesanLengkap(e);
       input.value = '';
     }
   }
 
-  // ---------- Peninjauan ----------
+  // ---------- Pratinjau dan pemeriksaan sebelum terbit ----------
+
+  /** Opsi penempelan QR. Dipakai sama persis oleh pratinjau (ID contoh) dan PDF final (ID asli) agar hasilnya identik. */
+  function opsiPenempelan(url, kode, perihal) {
+    var o = { url: url, koreksi: S.konfig.qr.koreksi, logo: logoDipakai(), mode: nilaiMetode(), halaman: Number($('nomor-halaman').value), ukuranMm: ukuranMm(), label: labelAktif() ? kode : '', judul: perihal, kode: kode, marginMm: S.konfig.qr.marginMm };
+    if (o.mode === 'halaman') {
+      if ($('preset-posisi').value === 'BEBAS' && S.pos) { o.x = S.pos[0]; o.y = S.pos[1]; } else { o.preset = $('preset-posisi').value; }
+    }
+    return o;
+  }
+
+  function perbaruiTombolTerbit() {
+    $('tombol-terbitkan').disabled = !($('setuju').checked && S.pratinjauOk) || S.sedangJalan;
+  }
+
+  async function buatPratinjau() {
+    var token = ++S.tokenGambar;
+    S.pratinjauOk = false;
+    perbaruiTombolTerbit();
+    var hasil = [];
+    var statusEl = $('status-pratinjau');
+    statusEl.textContent = 'Membuat pratinjau...';
+    var a = metodeA();
+    $('pratinjau-a').hidden = !a;
+    $('pratinjau-b').hidden = a;
+    tampilDaftar($('daftar-periksa-awal'), []);
+    var d = ambilData();
+    var urlUji = urlQrUntuk(KODE_PRATINJAU);
+    try {
+      hasil.push({ status: 'ok', teks: 'PDF valid dan dapat dibuka', catatan: S.jumlahHalaman + ' halaman, ' + ukuranTeks(S.bytesAsli.byteLength) });
+      var matriks = Q.buatMatriks(urlUji, koreksiQr());
+      var qrSah = urlQrSah(urlUji, true);
+      hasil.push({
+        status: qrSah ? (S.konfig.urlDasar ? 'ok' : 'peringatan') : 'gagal',
+        teks: 'QR hanya memuat alamat verifikasi resmi dan ID acak (tanpa data surat)',
+        catatan: qrSah ? (S.konfig.urlDasar ? '' : 'Alamat dasar resmi (PUBLIC_BASE_URL) belum diatur; QR memakai ' + window.location.origin + '.') : 'Isi QR tidak sesuai format alamat verifikasi resmi.'
+      });
+
+      hasil.push(logoDipakai()
+        ? { status: 'ok', teks: 'Logo MTs Yatabu di tengah QR dengan koreksi galat tertinggi (H)', catatan: 'Logo menutupi sekitar ' + Math.round(Math.pow(Q.kotakLogo(matriks.n, logoDipakai().persen).modul / matriks.n, 2) * 1000) / 10 + '% luas QR.' }
+        : { status: 'ok', teks: 'QR tanpa logo', catatan: 'Koreksi galat ' + koreksiQr() + '.' });
+      if (a) {
+        var opsi = opsiPenempelan(urlUji, KODE_PRATINJAU, d.perihal);
+        var r = await Q.sisipkanQr(S.bytesAsli, opsi);
+        var pdfHasil = await Q.bukaPdf(r.bytes);
+        try {
+          var harapan = S.jumlahHalaman + (opsi.mode === 'tambahan' ? 1 : 0);
+          hasil.push({ status: pdfHasil.numPages === harapan ? 'ok' : 'gagal', teks: 'PDF hasil penempelan QR dapat diproses dan tidak rusak', catatan: pdfHasil.numPages + ' halaman (seharusnya ' + harapan + ')' });
+          if (token !== S.tokenGambar) { return; }
+          await Q.gambarHalaman(pdfHasil, r.info.indeksHalaman + 1, $('kanvas-hasil'), Math.max(240, Math.min(560, $('pratinjau-a').clientWidth || 560)));
+        } finally { await pdfHasil.destroy(); }
+        var terbaca = await Q.ujiBacaQr(r.bytes, r.info, urlUji);
+        hasil.push({ status: terbaca ? 'ok' : 'gagal', teks: 'QR dapat dibaca dari hasil pratinjau', catatan: terbaca ? '' : 'Perbesar QR atau pindahkan ke area yang bersih (tanpa gambar atau tulisan).' });
+        var mm = Q.modulMm(ukuranMm(), matriks.n);
+        hasil.push({
+          status: mm >= MODUL_MM_BAIK ? 'ok' : (mm >= MODUL_MM_MINIMUM ? 'peringatan' : 'gagal'),
+          teks: 'Ukuran QR layak cetak dan mudah dipindai kamera ponsel',
+          catatan: 'QR ' + ukuranMm() + ' mm, satu titik QR ' + (Math.round(mm * 100) / 100) + ' mm.' + (mm >= MODUL_MM_BAIK ? '' : (mm >= MODUL_MM_MINIMUM ? ' Cukup, tetapi perbesar bila akan dicetak kecil atau pada kertas buram.' : ' Terlalu kecil; perbesar ukuran QR.'))
+        });
+      } else {
+        var kv = Q.qrKeKanvas(matriks, { label: labelAktif() ? KODE_PRATINJAU : '', pxPerModul: 6, logo: logoDipakai() });
+        var kt = $('kanvas-qr-b');
+        kt.width = kv.width; kt.height = kv.height;
+        kt.getContext('2d').drawImage(kv, 0, 0);
+        kt.style.width = Math.min(kv.width, 260) + 'px'; kt.style.height = Math.round(kv.height * Math.min(kv.width, 260) / kv.width) + 'px';
+        hasil.push({ status: 'ok', teks: 'PDF tidak diubah dan disimpan apa adanya', catatan: 'PDF asli dan PDF final identik.' });
+        var tb = Q.bacaKanvas(Q.qrKeKanvas(matriks, { label: labelAktif() ? KODE_PRATINJAU : '', pxPerModul: 8, logo: logoDipakai() })) === urlUji;
+        hasil.push({ status: tb ? 'ok' : 'gagal', teks: 'Gambar QR dapat dibaca', catatan: tb ? 'PNG dibuat 12 piksel per titik sehingga tajam saat dicetak.' : 'Gambar QR tidak terbaca; coba lagi.' });
+      }
+    } catch (e) {
+      hasil.push({ status: 'gagal', teks: 'Pratinjau tidak dapat dibuat', catatan: pesanLengkap(e) });
+    }
+    if (token !== S.tokenGambar) { return; }
+    tampilDaftar($('daftar-periksa-awal'), hasil);
+    S.pratinjauOk = hasil.every(function (h) { return h.status !== 'gagal'; });
+    statusEl.textContent = S.pratinjauOk ? 'Pratinjau siap. Periksa gambar dan hasil pemeriksaan di bawah.' : 'Ada pemeriksaan yang gagal. Kembali ke langkah sebelumnya untuk memperbaikinya.';
+    perbaruiTombolTerbit();
+  }
+
+  // ---------- Ringkasan ----------
 
   function barisRingkasan(label, nilai) {
     var div = document.createElement('div');
@@ -242,7 +362,7 @@
     var d = ambilData();
     var dl = $('ringkasan');
     dl.textContent = '';
-    var metode = { halaman: 'QR di dalam halaman ' + $('nomor-halaman').value + ' PDF', tambahan: 'Halaman verifikasi tambahan di akhir PDF', terpisah: 'QR terpisah (PDF tidak diubah)' }[nilaiMetode()];
+    var metode = { halaman: 'Metode A: QR di dalam halaman ' + $('nomor-halaman').value + ' PDF', tambahan: 'Metode A: halaman verifikasi tambahan di akhir PDF', terpisah: 'Metode B: QR terpisah (PDF tidak diubah)' }[nilaiMetode()];
     var hashAsli = await Q.sha256Hex(S.bytesAsli);
     [
       ['Nomor surat', d.nomorSurat], ['Jenis surat', d.kategori], ['Perihal', d.perihal], ['Tanggal surat', formatTanggal(d.tanggalSurat) || d.tanggalSurat],
@@ -250,7 +370,7 @@
       ['Penandatangan kedua', d.namaPenandatangan2 ? d.namaPenandatangan2 + ', ' + d.jabatanPenandatangan2 : ''],
       ['Alasan revisi', S.revisi ? d.alasanRevisi : ''],
       ['Berkas', S.namaBerkas + ' (' + ukuranTeks(S.bytesAsli.byteLength) + ')'],
-      ['SHA-256 PDF asli', hashAsli], ['QR Code', metode]
+      ['SHA-256 PDF asli', hashAsli], ['Metode', metode]
     ].forEach(function (b) { if (b[1] !== '' || b[0] === 'Jenis surat') { dl.appendChild(barisRingkasan(b[0], b[1])); } });
   }
 
@@ -294,6 +414,17 @@
     return json.data;
   }
 
+  function versiDraf(detail) { return ((detail && detail.versi) || []).filter(function (v) { return v.status === 'DRAFT'; })[0]; }
+
+  async function verifikasiPublik(kode, hashFinal) {
+    try {
+      var r = await fetch('/api/public/verify?id=' + encodeURIComponent(kode), { cache: 'no-store', credentials: 'omit', headers: { accept: 'application/json' } });
+      var j = await r.json();
+      var cocok = j.status === 'VALID' && j.integritas && j.integritas.cocok === true && j.integritas.hashTercatat === hashFinal;
+      return { ok: Boolean(cocok), status: j.status };
+    } catch (e) { return { ok: false, status: 'TIDAK_DAPAT_DIHUBUNGI' }; }
+  }
+
   async function terbitkan() {
     if (S.sedangJalan) { return; }
     S.sedangJalan = true;
@@ -305,34 +436,32 @@
     var draftDibuat = false;
     var langkahSekarang = 0;
     var statusTidakPasti = false;
+    var akhir = [];
+    var catat = function (status, teks, catatan) { akhir.push({ status: status, teks: teks, catatan: catatan || '' }); };
     try {
-      // 1. Draf di server (mengeluarkan ID verifikasi)
+      // 1. Draf di server (mengeluarkan ID verifikasi acak)
       tandai(0, 'jalan');
-      var r;
-      if (S.revisi) {
-        r = await panggil('dokumen.revisi', {
-          documentId: documentId, alasanRevisi: d.alasanRevisi, perihal: d.perihal, kategori: d.kategori, tanggalSurat: d.tanggalSurat,
-          namaPenandatangan: d.namaPenandatangan, jabatanPenandatangan: d.jabatanPenandatangan,
-          namaPenandatangan2: d.namaPenandatangan2, jabatanPenandatangan2: d.jabatanPenandatangan2
-        });
-      } else {
-        r = await panggil('dokumen.buat', {
-          nomorSurat: d.nomorSurat, kategori: d.kategori, perihal: d.perihal, tanggalSurat: d.tanggalSurat,
-          namaPenandatangan: d.namaPenandatangan, jabatanPenandatangan: d.jabatanPenandatangan,
-          namaPenandatangan2: d.namaPenandatangan2, jabatanPenandatangan2: d.jabatanPenandatangan2
-        });
-      }
+      var payload = {
+        perihal: d.perihal, kategori: d.kategori, tanggalSurat: d.tanggalSurat,
+        namaPenandatangan: d.namaPenandatangan, jabatanPenandatangan: d.jabatanPenandatangan,
+        namaPenandatangan2: d.namaPenandatangan2, jabatanPenandatangan2: d.jabatanPenandatangan2
+      };
+      var r = S.revisi
+        ? await panggil('dokumen.revisi', Object.assign({ documentId: documentId, alasanRevisi: d.alasanRevisi }, payload))
+        : await panggil('dokumen.buat', Object.assign({ nomorSurat: d.nomorSurat }, payload));
       if (!r.ok) { throw galatApi(r); }
       draftDibuat = true;
       documentId = r.data.dokumen.documentId;
-      var draf = (r.data.versi || []).filter(function (v) { return v.status === 'DRAFT'; })[0];
+      var draf = versiDraf(r.data);
       if (!draf) { throw new Error('Server tidak mengembalikan versi draf.'); }
       var kode = draf.kodeVerifikasi;
       tandai(0, 'selesai');
 
-      var urlQr = (S.konfig.urlDasar || window.location.origin) + S.konfig.jalurVerifikasi + kode;
+      var urlQr = urlQrUntuk(kode);
+      if (!urlQrSah(urlQr, false)) { throw new Error('Alamat QR tidak sesuai format verifikasi resmi, sehingga penerbitan dihentikan.'); }
       var label = labelAktif() ? kode : '';
-      var matriks = Q.buatMatriks(urlQr, S.konfig.qr.koreksi);
+      var logoTerbit = logoDipakai();
+      var matriks = Q.buatMatriks(urlQr, koreksiQr());
 
       // 2. PDF final: QR ditempel lebih dulu, hash dihitung sesudahnya
       langkahSekarang = 1; tandai(1, 'jalan');
@@ -340,36 +469,44 @@
       if (nilaiMetode() === 'terpisah') {
         bytesFinal = S.bytesAsli;
       } else {
-        var opsi = { url: urlQr, koreksi: S.konfig.qr.koreksi, mode: nilaiMetode(), halaman: Number($('nomor-halaman').value), ukuranMm: ukuranMm(), label: label, judul: d.perihal, kode: kode, marginMm: S.konfig.qr.marginMm };
-        if (nilaiMetode() === 'halaman') {
-          if ($('preset-posisi').value === 'BEBAS' && S.pos) { opsi.x = S.pos[0]; opsi.y = S.pos[1]; } else { opsi.preset = $('preset-posisi').value; }
-        }
-        var hasilQr = await Q.sisipkanQr(S.bytesAsli, opsi);
+        var hasilQr = await Q.sisipkanQr(S.bytesAsli, opsiPenempelan(urlQr, kode, d.perihal));
         bytesFinal = hasilQr.bytes; info = hasilQr.info;
       }
       if (bytesFinal.byteLength > S.konfig.batas.finalByte) { throw new Error('PDF final (' + ukuranTeks(bytesFinal.byteLength) + ') melebihi batas ' + ukuranTeks(S.konfig.batas.finalByte) + '.'); }
       tandai(1, 'selesai');
 
-      // 3. Uji baca QR (pada PDF final bila QR ditempel, dan pada gambar QR terpisah)
+      // 3. PDF final dibuka ulang (tidak rusak, jumlah halaman benar) dan QR diuji baca
       langkahSekarang = 2; tandai(2, 'jalan');
-      if (info && !(await Q.ujiBacaQr(bytesFinal, info, urlQr))) {
-        throw new Error('QR pada PDF final tidak terbaca saat diuji. Perbesar ukuran QR atau pindahkan ke area yang bersih, lalu coba lagi.');
-      }
-      if (Q.bacaKanvas(Q.qrKeKanvas(matriks, { label: label, pxPerModul: 8 })) !== urlQr) { throw new Error('Gambar QR terpisah tidak terbaca saat diuji.'); }
+      var pdfF = await Q.bukaPdf(bytesFinal);
+      var halamanHarapan = S.jumlahHalaman + (nilaiMetode() === 'tambahan' ? 1 : 0);
+      var halamanFinal = pdfF.numPages;
+      await pdfF.destroy();
+      if (halamanFinal !== halamanHarapan) { throw new Error('PDF final memiliki ' + halamanFinal + ' halaman, seharusnya ' + halamanHarapan + '.'); }
+      catat('ok', 'PDF final valid, dapat dibuka, dan tidak rusak', halamanFinal + ' halaman');
+      var qrTerbaca = info ? await Q.ujiBacaQr(bytesFinal, info, urlQr) : (Q.bacaKanvas(Q.qrKeKanvas(matriks, { label: label, pxPerModul: 8, logo: logoTerbit })) === urlQr);
+      if (!qrTerbaca) { throw new Error('QR tidak terbaca saat diuji pada ' + (info ? 'PDF final' : 'gambar QR') + '. Perbesar ukuran QR atau pindahkan ke area yang bersih, lalu coba lagi.'); }
+      catat('ok', info ? 'QR dapat dibaca dari PDF final' : 'Gambar QR dapat dibaca', 'Isi QR sama dengan alamat verifikasi resmi.');
       tandai(2, 'selesai');
 
       // 4. Hash dihitung dari byte PDF final yang akan diunggah (sesudah QR ditempel)
       langkahSekarang = 3; tandai(3, 'jalan');
       var hashAsli = await Q.sha256Hex(S.bytesAsli);
       var hashFinal = await Q.sha256Hex(bytesFinal);
+      catat('ok', 'SHA-256 dihitung dari PDF final setelah QR ditempel', hashFinal.slice(0, 16) + '...');
       tandai(3, 'selesai');
 
-      // 5-6. Unggah. R2 menolak berkas yang hash-nya tidak sama dengan yang dikirim.
+      // 5-6. Unggah. R2 menolak berkas yang hash-nya tidak sama; di sini jawaban server dibandingkan lagi.
       langkahSekarang = 4; tandai(4, 'jalan');
-      await unggahBerkas(documentId, 'ASLI', S.bytesAsli, hashAsli);
+      var detailAsli = await unggahBerkas(documentId, 'ASLI', S.bytesAsli, hashAsli);
+      var vA = versiDraf(detailAsli);
+      if (!vA || vA.sha256Asli !== hashAsli || vA.ukuranAsli !== S.bytesAsli.byteLength) { throw new Error('Server mencatat hash atau ukuran PDF asli yang berbeda dari yang dikirim.'); }
       tandai(4, 'selesai');
       langkahSekarang = 5; tandai(5, 'jalan');
-      await unggahBerkas(documentId, 'FINAL', bytesFinal, hashFinal);
+      var detailFinal = await unggahBerkas(documentId, 'FINAL', bytesFinal, hashFinal);
+      var vF = versiDraf(detailFinal);
+      var cocokServer = Boolean(vF) && vF.sha256Final === hashFinal && vF.ukuranFinal === bytesFinal.byteLength;
+      if (!cocokServer) { throw new Error('Server mencatat hash atau ukuran PDF final yang berbeda dari yang dikirim.'); }
+      catat('ok', 'Hash dan ukuran PDF final di server sama dengan yang dihitung', ukuranTeks(bytesFinal.byteLength));
       tandai(5, 'selesai');
 
       // 7. Terbitkan
@@ -381,7 +518,23 @@
       }
       tandai(6, 'selesai');
 
-      S.hasil = { documentId: documentId, kode: kode, versi: draf.versi, urlQr: urlQr, bytesFinal: bytesFinal, matriks: matriks, label: label, hashFinal: hashFinal, nomor: d.nomorSurat || (S.revisi ? S.revisi.nomorSurat : '') };
+      // 8. Pemeriksaan akhir. Dokumen sudah terbit, jadi kegagalan di sini ditampilkan sebagai peringatan, tidak dibatalkan.
+      langkahSekarang = 7; tandai(7, 'jalan');
+      var periksa = await panggil('dokumen.periksa', { documentId: documentId });
+      if (periksa.ok) {
+        periksa.data.pemeriksaan.forEach(function (p) { catat(p.ok ? 'ok' : 'gagal', p.label, p.catatan); });
+      } else {
+        catat('gagal', 'Pemeriksaan konsistensi di server tidak dapat dijalankan', periksa.pesan);
+      }
+      var pub = await verifikasiPublik(kode, hashFinal);
+      catat(pub.ok ? 'ok' : 'gagal', 'Halaman verifikasi publik menjawab VALID dan hash cocok', pub.ok ? '' : 'Jawaban: ' + pub.status);
+      var semuaOk = akhir.every(function (x) { return x.status === 'ok'; });
+      tandai(7, semuaOk ? 'selesai' : 'gagal');
+
+      S.hasil = {
+        documentId: documentId, kode: kode, versi: draf.versi, urlQr: urlQr, bytesFinal: bytesFinal, matriks: matriks, label: label, hashFinal: hashFinal,
+        nomor: d.nomorSurat || (S.revisi ? S.revisi.nomorSurat : ''), data: d, metode: nilaiMetode(), logo: logoTerbit, pemeriksaan: akhir, semuaOk: semuaOk
+      };
       tampilkanHasil();
     } catch (e) {
       tandai(langkahSekarang, 'gagal');
@@ -395,13 +548,14 @@
         }
       }
       teksPesan($('pesan-terbit'), pesan);
-      if (e && e.kode === 'VALIDASI_GAGAL' || (e && Array.isArray(e.rincian) && e.rincian.length)) {
+      if (e && Array.isArray(e.rincian) && e.rincian.length) {
         var g = {};
         e.rincian.forEach(function (x) { if (x && x.field && !g[x.field]) { g[x.field] = x.pesan; } });
         ke(1); tampilkanGalatBidang(g);
       }
       S.sedangJalan = false;
-      $('tombol-terbitkan').disabled = !$('setuju').checked; $('kembali-3').disabled = false;
+      $('kembali-3').disabled = false;
+      perbaruiTombolTerbit();
       return;
     }
     S.sedangJalan = false;
@@ -409,6 +563,8 @@
 
   function tampilkanHasil() {
     var h = S.hasil;
+    $('judul-4').textContent = h.semuaOk ? 'Dokumen berhasil diterbitkan' : 'Dokumen terbit, tetapi ada pemeriksaan yang gagal';
+    teksPesan($('peringatan-akhir'), h.semuaOk ? '' : 'Jangan bagikan dokumen ini sebelum masalahnya diperiksa. Buka Daftar Dokumen, pilih dokumen ini, lalu jalankan "Periksa konsistensi". Bila perlu, cabut dokumen dan terbitkan ulang.');
     $('hasil-nomor').textContent = h.nomor || '-';
     $('hasil-versi').textContent = String(h.versi);
     $('hasil-kode').textContent = h.kode;
@@ -416,6 +572,11 @@
     tautan.textContent = h.urlQr;
     tautan.href = '/verification?id=' + encodeURIComponent(h.kode);
     $('hasil-hash').textContent = h.hashFinal;
+    tampilDaftar($('daftar-periksa-akhir'), h.pemeriksaan);
+    var b = h.metode === 'terpisah';
+    $('unduh-final').hidden = b;
+    $('unduh-asli').hidden = !b;
+    $('unduh-lembar').hidden = !b;
     ke(4);
   }
 
@@ -423,12 +584,30 @@
     $('unduh-final').addEventListener('click', function () {
       Q.unduhBlob(new Blob([S.hasil.bytesFinal], { type: 'application/pdf' }), namaAman(S.hasil.nomor) + '-v' + S.hasil.versi + '.pdf');
     });
+    $('unduh-asli').addEventListener('click', function () {
+      Q.unduhBlob(new Blob([S.bytesAsli], { type: 'application/pdf' }), namaAman(S.hasil.nomor) + '-v' + S.hasil.versi + '-asli.pdf');
+    });
     $('unduh-svg').addEventListener('click', function () {
-      Q.unduhBlob(new Blob([Q.qrKeSvg(S.hasil.matriks, { label: S.hasil.label })], { type: 'image/svg+xml' }), 'QR-' + S.hasil.kode + '.svg');
+      Q.unduhBlob(new Blob([Q.qrKeSvg(S.hasil.matriks, { label: S.hasil.label, logo: S.hasil.logo })], { type: 'image/svg+xml' }), 'QR-' + S.hasil.kode + '.svg');
     });
     $('unduh-png').addEventListener('click', async function () {
-      try { Q.unduhBlob(await Q.kanvasKePng(Q.qrKeKanvas(S.hasil.matriks, { label: S.hasil.label, pxPerModul: 12 })), 'QR-' + S.hasil.kode + '.png'); }
+      try { Q.unduhBlob(await Q.kanvasKePng(Q.qrKeKanvas(S.hasil.matriks, { label: S.hasil.label, pxPerModul: 12, logo: S.hasil.logo })), 'QR-' + S.hasil.kode + '.png'); }
       catch (e) { teksPesan($('pesan-hasil'), pesanLengkap(e)); }
+    });
+    $('unduh-lembar').addEventListener('click', async function () {
+      try {
+        var h = S.hasil, d = h.data;
+        var bytes = await Q.buatLembarInformasi({
+          lembaga: 'MTs Yatabu', url: h.urlQr, kode: h.kode, koreksi: S.konfig.qr.koreksi, ukuranMm: 45, logo: h.logo,
+          baris: [
+            ['Nomor surat', h.nomor], ['Jenis surat', d.kategori], ['Perihal', d.perihal], ['Tanggal surat', formatTanggal(d.tanggalSurat) || d.tanggalSurat],
+            ['Penandatangan', d.namaPenandatangan + ', ' + d.jabatanPenandatangan],
+            ['Penandatangan kedua', d.namaPenandatangan2 ? d.namaPenandatangan2 + ', ' + d.jabatanPenandatangan2 : '-'],
+            ['Versi', String(h.versi)], ['ID verifikasi', h.kode], ['SHA-256 PDF final', h.hashFinal]
+          ]
+        });
+        Q.unduhBlob(new Blob([bytes], { type: 'application/pdf' }), 'Informasi-verifikasi-' + h.kode + '.pdf');
+      } catch (e) { teksPesan($('pesan-hasil'), pesanLengkap(e)); }
     });
     $('salin-tautan').addEventListener('click', async function () {
       try { await navigator.clipboard.writeText(S.hasil.urlQr); $('pesan-hasil').textContent = 'Alamat verifikasi disalin.'; }
@@ -438,9 +617,14 @@
 
   // ---------- Awal ----------
 
+  function sembunyikanSemuaKartu() { document.querySelectorAll('section.kartu').forEach(function (s) { s.hidden = true; }); }
+
   async function mulai() {
+    // Nilai awal diisi lebih dulu (sebelum menunggu server) dan tidak menimpa isian yang sudah diketik operator.
+    if (!$('namaPenandatangan').value) { $('namaPenandatangan').value = BAWAAN_PENANDATANGAN.nama; }
+    if (!$('jabatanPenandatangan').value) { $('jabatanPenandatangan').value = BAWAAN_PENANDATANGAN.jabatan; }
     var sesi = await panggil('sesi.saya');
-    if (!sesi.ok) { teksPesan($('pesan-halaman'), sesi.pesan); document.querySelectorAll('section.kartu').forEach(function (s) { s.hidden = true; }); return; }
+    if (!sesi.ok) { teksPesan($('pesan-halaman'), sesi.pesan); sembunyikanSemuaKartu(); return; }
     S.izin = sesi.data.izin || [];
     if (S.izin.indexOf('pengguna.lihat') !== -1) { $('menu-pengguna').hidden = false; }
     if (S.izin.indexOf('dokumen.buat') !== -1) { $('menu-dokumen-baru').hidden = false; }
@@ -449,7 +633,7 @@
     var perluIzin = idRevisi ? 'dokumen.revisi' : 'dokumen.buat';
     if (S.izin.indexOf(perluIzin) === -1) {
       teksPesan($('pesan-halaman'), 'Peran Anda tidak diizinkan melakukan tindakan ini.');
-      document.querySelectorAll('section.kartu').forEach(function (s) { s.hidden = true; });
+      sembunyikanSemuaKartu();
       return;
     }
     var k = await panggil('dokumen.konfigurasi');
@@ -458,7 +642,12 @@
     isiDaftar('dl-kategori', S.konfig.pilihan.kategori);
     isiDaftar('dl-nama1', S.konfig.pilihan.namaPenandatangan1);
     isiDaftar('dl-jabatan1', S.konfig.pilihan.jabatanPenandatangan1);
-    var u = Math.min(50, Math.max(20, S.konfig.qr.ukuranMm));
+    try { S.logo = await Q.muatLogo(S.konfig.qr.logoPersen); }
+    catch (e) {
+      S.logo = null; $('tampil-logo').checked = false; $('tampil-logo').disabled = true;
+      $('info-logo').textContent = 'Logo tidak dapat dimuat (' + e.message + '). QR dibuat tanpa logo.';
+    }
+    var u = Math.min(50, Math.max(S.logo ? 35 : 20, S.konfig.qr.ukuranMm));
     $('ukuran-qr').value = String(u); $('nilai-ukuran').textContent = String(u);
     $('tampil-label').checked = S.konfig.qr.label;
     $('preset-posisi').value = S.konfig.qr.posisi;
@@ -468,8 +657,6 @@
       info.hidden = false;
     }
 
-    $('namaPenandatangan').value = BAWAAN_PENANDATANGAN.nama;
-    $('jabatanPenandatangan').value = BAWAAN_PENANDATANGAN.jabatan;
     $('tombol-hari-ini').addEventListener('click', function () {
       $('tanggalSurat').value = hariIniJakarta();
       $('galat-tanggalSurat').textContent = '';
@@ -479,10 +666,10 @@
 
     if (idRevisi) {
       var det = /^[A-Za-z0-9-]{3,40}$/.test(idRevisi) ? await panggil('dokumen.detail', { documentId: idRevisi }) : { ok: false, pesan: 'ID dokumen tidak valid.' };
-      if (!det.ok) { teksPesan($('pesan-halaman'), det.pesan); document.querySelectorAll('section.kartu').forEach(function (s) { s.hidden = true; }); return; }
+      if (!det.ok) { teksPesan($('pesan-halaman'), det.pesan); sembunyikanSemuaKartu(); return; }
       var dok = det.data.dokumen;
-      if (dok.status !== 'ACTIVE') { teksPesan($('pesan-halaman'), 'Hanya dokumen berstatus Aktif yang dapat direvisi (status saat ini: ' + dok.status + ').'); document.querySelectorAll('section.kartu').forEach(function (s) { s.hidden = true; }); return; }
-      if (det.data.versi.some(function (v) { return v.status === 'DRAFT'; })) { teksPesan($('pesan-halaman'), 'Dokumen ini masih punya draf. Batalkan atau terbitkan draf itu lewat Daftar Dokumen lebih dulu.'); document.querySelectorAll('section.kartu').forEach(function (s) { s.hidden = true; }); return; }
+      if (dok.status !== 'ACTIVE') { teksPesan($('pesan-halaman'), 'Hanya dokumen berstatus Aktif yang dapat direvisi (status saat ini: ' + dok.status + ').'); sembunyikanSemuaKartu(); return; }
+      if (det.data.versi.some(function (v) { return v.status === 'DRAFT'; })) { teksPesan($('pesan-halaman'), 'Dokumen ini masih punya draf. Batalkan atau terbitkan draf itu lewat Daftar Dokumen lebih dulu.'); sembunyikanSemuaKartu(); return; }
       S.revisi = { documentId: dok.documentId, nomorSurat: dok.nomorSurat };
       $('judul-halaman').textContent = 'Revisi dokumen ' + dok.nomorSurat;
       $('nomorSurat').value = dok.nomorSurat; $('nomorSurat').readOnly = true;
@@ -502,22 +689,24 @@
       ke(2);
     });
     $('berkas-pdf').addEventListener('change', pilihBerkas);
-    document.querySelectorAll('input[name="metode"]').forEach(function (el) { el.addEventListener('change', aturTampilanOpsi); });
-    $('nomor-halaman').addEventListener('change', function () { S.pos = null; gambarPratinjau(); });
-    $('preset-posisi').addEventListener('change', function () { if ($('preset-posisi').value === 'BEBAS' && !S.pos) { terapkanPreset(); } terapkanPreset(); perbaruiKotak(); });
+    document.querySelectorAll('input[name="metode"], input[name="lokasi"]').forEach(function (el) { el.addEventListener('change', aturTampilanOpsi); });
+    $('nomor-halaman').addEventListener('change', function () { S.pos = null; gambarPenempatan(); });
+    $('preset-posisi').addEventListener('change', function () { terapkanPreset(); perbaruiKotak(); });
     $('ukuran-qr').addEventListener('input', function () { $('nilai-ukuran').textContent = $('ukuran-qr').value; terapkanPreset(); perbaruiKotak(); });
     $('tampil-label').addEventListener('change', function () { terapkanPreset(); perbaruiKotak(); });
+    $('tampil-logo').addEventListener('change', function () { S.pratinjauOk = false; });
     $('kembali-2').addEventListener('click', function () { ke(1); });
     $('lanjut-2').addEventListener('click', async function () {
       if (!S.bytesAsli) { teksPesan($('pesan-langkah2'), 'Pilih berkas PDF terlebih dahulu.'); return; }
       teksPesan($('pesan-langkah2'), '');
-      await tampilkanRingkasan();
-      $('setuju').checked = false; $('tombol-terbitkan').disabled = true;
+      $('setuju').checked = false; S.pratinjauOk = false; perbaruiTombolTerbit();
       teksPesan($('pesan-terbit'), ''); $('daftar-progres').textContent = '';
+      await tampilkanRingkasan();
       ke(3);
+      await buatPratinjau();
     });
-    $('kembali-3').addEventListener('click', function () { if (!S.sedangJalan) { ke(2); gambarPratinjau(); } });
-    $('setuju').addEventListener('change', function () { $('tombol-terbitkan').disabled = !$('setuju').checked || S.sedangJalan; });
+    $('kembali-3').addEventListener('click', function () { if (!S.sedangJalan) { ke(2); gambarPenempatan(); } });
+    $('setuju').addEventListener('change', perbaruiTombolTerbit);
     $('tombol-terbitkan').addEventListener('click', terbitkan);
     pasangSeret();
     pasangHasil();

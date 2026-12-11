@@ -149,7 +149,29 @@
     if (draf && !(draf.punyaAsli && draf.punyaFinal)) {
       aksi.appendChild(el('p', 'Draf ini belum memiliki PDF asli dan PDF final. Batalkan draf lalu buat ulang lewat Dokumen Baru.', 'kecil'));
     }
+    aksi.appendChild(tombolAksi('Periksa konsistensi', 'tombol-garis-gelap', function () { periksaKonsistensi(dok.documentId); }));
+    $('detail-periksa').textContent = '';
+    $('detail-periksa-info').textContent = 'Belum dijalankan. Gunakan tombol "Periksa konsistensi" untuk memeriksa urutan versi, status, penyimpanan PDF, hash, dan halaman verifikasi publik.';
     muatAudit(dok.documentId);
+  }
+
+  async function periksaKonsistensi(documentId) {
+    var info = $('detail-periksa-info'), ul = $('detail-periksa');
+    ul.textContent = '';
+    info.textContent = 'Memeriksa...';
+    var r = await panggil('dokumen.periksa', { documentId: documentId });
+    if (!r.ok) { info.textContent = r.pesan + (r.ref ? ' (kode rujukan ' + r.ref + ')' : ''); return; }
+    info.textContent = (r.data.ok ? 'Semua pemeriksaan lolos.' : 'Ada pemeriksaan yang gagal. Jangan bagikan dokumen ini sebelum masalahnya diperiksa.') + ' (' + waktu(r.data.waktu) + ')';
+    r.data.pemeriksaan.forEach(function (p) {
+      var li = document.createElement('li');
+      li.dataset.status = p.ok ? 'ok' : 'gagal';
+      li.appendChild(el('span', p.ok ? 'Lolos' : 'Gagal', 'dk-lencana'));
+      var isi = el('span', p.label);
+      if (p.catatan) { isi.appendChild(el('span', p.catatan, 'dk-catatan')); }
+      li.appendChild(isi);
+      ul.appendChild(li);
+    });
+    muatAudit(documentId);
   }
 
   async function muatAudit(documentId) {
@@ -170,9 +192,11 @@
   async function unduhQr(v, dok, jenis) {
     try {
       var url = urlVerifikasi(v.kodeVerifikasi);
-      var m = Q.buatMatriks(url, (S.konfig && S.konfig.qr && S.konfig.qr.koreksi) || 'Q');
-      if (jenis === 'svg') { Q.unduhBlob(new Blob([Q.qrKeSvg(m, { label: v.kodeVerifikasi })], { type: 'image/svg+xml' }), 'QR-' + v.kodeVerifikasi + '.svg'); }
-      else { Q.unduhBlob(await Q.kanvasKePng(Q.qrKeKanvas(m, { label: v.kodeVerifikasi, pxPerModul: 12 })), 'QR-' + v.kodeVerifikasi + '.png'); }
+      var logo = null;
+      try { logo = await Q.muatLogo(S.konfig && S.konfig.qr && S.konfig.qr.logoPersen); } catch (e) { logo = null; }
+      var m = Q.buatMatriks(url, Q.koreksiUntuk(logo, (S.konfig && S.konfig.qr && S.konfig.qr.koreksi) || 'Q'));
+      if (jenis === 'svg') { Q.unduhBlob(new Blob([Q.qrKeSvg(m, { label: v.kodeVerifikasi, logo: logo })], { type: 'image/svg+xml' }), 'QR-' + v.kodeVerifikasi + '.svg'); }
+      else { Q.unduhBlob(await Q.kanvasKePng(Q.qrKeKanvas(m, { label: v.kodeVerifikasi, pxPerModul: 12, logo: logo })), 'QR-' + v.kodeVerifikasi + '.png'); }
     } catch (e) { teksPesan($('detail-pesan'), e.message); }
   }
 

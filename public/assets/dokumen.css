@@ -49,3 +49,13 @@
 .dk-baris-input { display: flex; gap: 8px; align-items: stretch; }
 .dk-baris-input input { flex: 1 1 auto; min-width: 0; }
 .dk-baris-input .tombol { flex: 0 0 auto; white-space: nowrap; }
+
+.dk-metode { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid #aebbb4; border-radius: 8px; background: #fff; color: #1b2b24; }
+.dk-metode:has(input:checked) { border-color: #0a6e46; box-shadow: 0 0 0 2px #0a6e46 inset; }
+.dk-periksa { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; gap: 6px; }
+.dk-periksa li { display: flex; gap: 10px; align-items: baseline; }
+.dk-periksa .dk-lencana { flex: 0 0 auto; min-width: 5.5em; text-align: center; padding: 1px 8px; border-radius: 999px; font-size: .8em; font-weight: 700; }
+.dk-periksa li[data-status="ok"] .dk-lencana { background: #d7f0e2; color: #0a4d31; }
+.dk-periksa li[data-status="peringatan"] .dk-lencana { background: #fdeccb; color: #6b4600; }
+.dk-periksa li[data-status="gagal"] .dk-lencana { background: #f8d9d6; color: #7a1812; }
+.dk-periksa .dk-catatan { display: block; font-size: .88em; color: #4a5c53; }

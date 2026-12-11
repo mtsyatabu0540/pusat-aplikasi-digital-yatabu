@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#0a2e22">
   <title>Dokumen Baru | MTs Yatabu</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/styles.css">
   <link rel="stylesheet" href="/assets/dokumen.css">
 </head>
@@ -77,30 +79,47 @@
           <h2 id="judul-2" tabindex="-1">PDF dan QR Code</h2>
           <div class="dk-bidang"><label for="berkas-pdf">Berkas PDF surat</label><input id="berkas-pdf" type="file" accept="application/pdf,.pdf"><small id="info-berkas" class="kecil" role="status"></small><small id="galat-berkas" class="dk-galat" role="alert"></small></div>
 
-          <fieldset class="dk-pilihan"><legend class="dk-label">Cara menyertakan QR Code</legend>
-            <label><input type="radio" name="metode" value="halaman" checked> <span><strong>Di dalam halaman PDF.</strong> QR ditempel pada halaman yang dipilih; hash dihitung dari PDF hasil tempel.</span></label>
-            <label><input type="radio" name="metode" value="tambahan"> <span><strong>Halaman verifikasi tambahan.</strong> Halaman baru di akhir PDF berisi QR dan alamat verifikasi.</span></label>
-            <label><input type="radio" name="metode" value="terpisah"> <span><strong>QR terpisah.</strong> PDF tidak diubah; QR diunduh sebagai berkas gambar untuk ditempel sendiri.</span></label>
+          <fieldset class="dk-pilihan"><legend class="dk-label">Pilih metode</legend>
+            <label class="dk-metode"><input type="radio" name="metode" value="A" checked> <span><strong>Metode A: QR di dalam PDF</strong><br>QR ditempel pada PDF dan sistem membuat PDF final. Cocok bila surat dikirim atau disimpan sebagai berkas PDF.</span></label>
+            <label class="dk-metode"><input type="radio" name="metode" value="B"> <span><strong>Metode B: QR terpisah</strong><br>PDF tidak diubah. Anda mengunduh gambar QR (PNG) untuk ditempel sendiri, misalnya pada surat sebelum dicetak.</span></label>
           </fieldset>
 
-          <div class="dk-opsi-qr">
-            <div id="opsi-halaman" class="dk-bidang"><label for="nomor-halaman">Halaman tempat QR</label><input id="nomor-halaman" type="number" min="1" value="1"></div>
-            <div id="opsi-posisi" class="dk-bidang"><label for="preset-posisi">Posisi</label>
-              <select id="preset-posisi"><option value="KANAN_BAWAH">Kanan bawah</option><option value="KIRI_BAWAH">Kiri bawah</option><option value="TENGAH_BAWAH">Tengah bawah</option><option value="KANAN_ATAS">Kanan atas</option><option value="KIRI_ATAS">Kiri atas</option><option value="BEBAS">Atur manual (seret kotak)</option></select></div>
-            <div id="opsi-ukuran" class="dk-bidang"><label for="ukuran-qr">Ukuran QR: <output id="nilai-ukuran">30</output> mm</label><input id="ukuran-qr" type="range" min="20" max="50" step="1" value="30"></div>
-            <div class="dk-bidang"><span class="dk-label">Label</span><label><input id="tampil-label" type="checkbox" checked> Tampilkan ID verifikasi di bawah QR</label></div>
+          <div id="opsi-a">
+            <fieldset class="dk-pilihan"><legend class="dk-label">Letak QR</legend>
+              <label><input type="radio" name="lokasi" value="halaman" checked> Tempel pada halaman PDF (posisi dapat diatur)</label>
+              <label><input type="radio" name="lokasi" value="tambahan"> Buat halaman verifikasi tambahan di akhir PDF</label>
+            </fieldset>
+            <div class="dk-opsi-qr">
+              <div id="opsi-halaman" class="dk-bidang"><label for="nomor-halaman">Halaman tempat QR</label><input id="nomor-halaman" type="number" min="1" value="1"></div>
+              <div id="opsi-posisi" class="dk-bidang"><label for="preset-posisi">Posisi</label>
+                <select id="preset-posisi"><option value="KANAN_BAWAH">Kanan bawah</option><option value="KIRI_BAWAH">Kiri bawah</option><option value="TENGAH_BAWAH">Tengah bawah</option><option value="KANAN_ATAS">Kanan atas</option><option value="KIRI_ATAS">Kiri atas</option><option value="BEBAS">Atur manual (seret kotak)</option></select></div>
+              <div id="opsi-ukuran" class="dk-bidang"><label for="ukuran-qr">Ukuran QR: <output id="nilai-ukuran">30</output> mm</label><input id="ukuran-qr" type="range" min="20" max="50" step="1" value="30"><small class="kecil">Disarankan 25 mm atau lebih agar mudah dipindai kamera ponsel.</small></div>
+            </div>
+            <div id="area-pratinjau" class="dk-pratinjau" hidden>
+              <p class="kecil">Seret kotak hijau ke posisi yang diinginkan (atau fokuskan lalu tekan tombol panah). Hindari menutupi tulisan atau tanda tangan. Pratinjau hasil yang sebenarnya ada di langkah berikutnya.</p>
+              <div id="bungkus-kanvas" class="dk-bungkus"><canvas id="kanvas-pratinjau" aria-label="Halaman PDF untuk menentukan posisi QR"></canvas><div id="kotak-qr" class="dk-kotak-qr" tabindex="0" role="img" aria-label="Posisi QR Code. Seret atau gunakan tombol panah untuk memindahkan.">QR</div></div>
+            </div>
           </div>
+          <div id="opsi-b" hidden><p class="catatan">PDF disimpan apa adanya. Setelah terbit, unduh gambar QR (PNG atau SVG), PDF asli, dan lembar informasi verifikasi dari halaman hasil.</p></div>
 
-          <div id="area-pratinjau" class="dk-pratinjau" hidden>
-            <p class="kecil">Seret kotak hijau ke posisi yang diinginkan (atau fokuskan lalu tekan tombol panah). Pastikan tidak menutupi tulisan atau tanda tangan.</p>
-            <div id="bungkus-kanvas" class="dk-bungkus"><canvas id="kanvas-pratinjau" aria-label="Pratinjau halaman PDF"></canvas><div id="kotak-qr" class="dk-kotak-qr" tabindex="0" role="img" aria-label="Posisi QR Code. Seret atau gunakan tombol panah untuk memindahkan.">QR</div></div>
+          <div class="dk-bidang">
+            <label><input id="tampil-label" type="checkbox" checked> Tampilkan ID verifikasi di bawah QR</label>
+            <label><input id="tampil-logo" type="checkbox" checked> Tempel logo MTs Yatabu di tengah QR</label>
+            <small id="info-logo" class="kecil">Dengan logo, QR memakai koreksi galat tertinggi sehingga tampak lebih rapat. Disarankan ukuran 35 mm atau lebih. Hilangkan centang bila QR gagal diuji baca.</small>
           </div>
           <p id="pesan-langkah2" class="galat-teks" role="alert" hidden></p>
-          <p class="dk-aksi"><button id="kembali-2" class="tombol tombol-garis-gelap" type="button">Kembali</button><button id="lanjut-2" class="tombol tombol-hijau" type="button">Lanjut</button></p>
+          <p class="dk-aksi"><button id="kembali-2" class="tombol tombol-garis-gelap" type="button">Kembali</button><button id="lanjut-2" class="tombol tombol-hijau" type="button">Lanjut: pratinjau</button></p>
         </section>
 
         <section id="langkah-3" class="kartu" aria-labelledby="judul-3" hidden>
-          <h2 id="judul-3" tabindex="-1">Tinjau dan terbitkan</h2>
+          <h2 id="judul-3" tabindex="-1">Pratinjau dan periksa</h2>
+          <p class="kecil">Gambar di bawah adalah pratinjau hasil. ID verifikasi yang sebenarnya dibuat sistem saat penerbitan; pada pratinjau dipakai ID contoh yang tidak pernah berlaku.</p>
+          <p id="status-pratinjau" class="kecil" role="status"></p>
+          <div id="pratinjau-a" class="dk-pratinjau"><div class="dk-bungkus"><canvas id="kanvas-hasil" aria-label="Pratinjau PDF final dengan QR Code"></canvas></div></div>
+          <div id="pratinjau-b" class="dk-pratinjau" hidden><div class="dk-bungkus"><canvas id="kanvas-qr-b" aria-label="Pratinjau gambar QR Code"></canvas></div></div>
+          <h3>Pemeriksaan sebelum terbit</h3>
+          <ul id="daftar-periksa-awal" class="dk-periksa" aria-live="polite"></ul>
+          <h3>Ringkasan</h3>
           <dl id="ringkasan" class="rincian"></dl>
           <label class="dk-pilihan"><span><input id="setuju" type="checkbox"> Saya memahami bahwa PDF final dapat dibuka siapa pun yang memegang tautan verifikasi, dan sistem ini bukan tanda tangan elektronik tersertifikasi.</span></label>
           <ol id="daftar-progres" class="dk-progres" aria-live="polite"></ol>
@@ -110,6 +129,7 @@
 
         <section id="langkah-4" class="kartu" aria-labelledby="judul-4" hidden>
           <h2 id="judul-4" tabindex="-1">Dokumen berhasil diterbitkan</h2>
+          <p id="peringatan-akhir" class="galat-teks" role="alert" hidden></p>
           <dl class="rincian">
             <div><dt>Nomor surat</dt><dd id="hasil-nomor">-</dd></div>
             <div><dt>Versi</dt><dd id="hasil-versi">-</dd></div>
@@ -117,11 +137,15 @@
             <div><dt>Alamat verifikasi</dt><dd><a id="hasil-tautan" class="dk-kode" href="/verification" target="_blank" rel="noopener">-</a></dd></div>
             <div><dt>SHA-256 PDF final</dt><dd id="hasil-hash" class="dk-kode">-</dd></div>
           </dl>
-          <p class="catatan">Buka alamat verifikasi di atas, lalu pastikan statusnya VALID sebelum surat dibagikan. Aplikasi Apps Script lama tetap dibiarkan aktif sampai sistem baru selesai diuji.</p>
+          <h3>Hasil pemeriksaan</h3>
+          <ul id="daftar-periksa-akhir" class="dk-periksa"></ul>
+          <p class="catatan">Pindai QR dengan kamera ponsel sebagai pemeriksaan terakhir. Aplikasi Apps Script lama tetap dibiarkan aktif sampai sistem baru selesai diuji.</p>
           <p class="dk-aksi">
             <button id="unduh-final" class="tombol tombol-hijau" type="button">Unduh PDF final</button>
+            <button id="unduh-png" class="tombol tombol-hijau" type="button">Unduh QR (PNG)</button>
             <button id="unduh-svg" class="tombol tombol-garis-gelap" type="button">Unduh QR (SVG)</button>
-            <button id="unduh-png" class="tombol tombol-garis-gelap" type="button">Unduh QR (PNG)</button>
+            <button id="unduh-asli" class="tombol tombol-garis-gelap" type="button">Unduh PDF asli</button>
+            <button id="unduh-lembar" class="tombol tombol-garis-gelap" type="button">Unduh lembar informasi verifikasi</button>
             <button id="salin-tautan" class="tombol tombol-garis-gelap" type="button">Salin alamat verifikasi</button>
             <a class="tombol tombol-garis-gelap" href="/dashboard/dokumen">Daftar dokumen</a>
             <a class="tombol tombol-garis-gelap" href="/dashboard/dokumen-baru">Dokumen lain</a>
