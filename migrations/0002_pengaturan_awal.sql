@@ -11,7 +11,7 @@ INSERT INTO settings (key, value, description) VALUES
   ('qr.error_correction', 'M', 'Level koreksi galat QR: L, M, Q, atau H.'),
   ('qr.logo_percent', '18', 'Lebar logo di tengah QR sebagai persen lebar QR.'),
   ('qr.label', 'YA', 'Tampilkan teks verifikasi dan ID di bawah QR (YA atau TIDAK).'),
-  ('document.categories', 'Keputusan;Tugas;Undangan;Kerjasama;Keterangan;Edaran;Peringatan;Panggilan;Izin;Pengajuan;Mutasi;Lulus;Verifikasi UM;LPJ;Pernyataan;Permohonan;Pengantar;MoU;Pemberitahuan;Rekomendasi;Rapor;Certificate', 'Daftar kategori surat, dipisahkan titik koma.'),
+  ('document.categories', 'Keputusan;Tugas;Undangan;Kerjasama;Keterangan;Edaran;Peringatan;Panggilan;Izin;Pengajuan;Mutasi;Lulus;Verifikasi UM;LPJ;Pernyataan;SPTJM;Permohonan;Pengantar;MoU;Pemberitahuan;Rekomendasi;Rapor;Certificate', 'Daftar kategori surat, dipisahkan titik koma.'),
   ('document.signatory_names_1', '', 'Pilihan Penandatangan 1, dipisahkan titik koma. Kosong = teks bebas.'),
   ('document.signatory_titles_1', '', 'Pilihan Jabatan Penandatangan 1, dipisahkan titik koma. Kosong = teks bebas.'),
   ('document.signatory_names_2', '', 'Pilihan Penandatangan 2, dipisahkan titik koma. Kosong = teks bebas.'),
